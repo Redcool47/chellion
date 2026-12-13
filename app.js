@@ -185,7 +185,7 @@
     if (!box) return;
     box.hidden = true;
     api(`/hist?date=${encodeURIComponent(date)}`).then((data) => {
-      if (!data || !data.count || data.count < 3 || !Array.isArray(data.dist)) return;
+      if (!data || !data.count || !Array.isArray(data.dist)) return;
       const K = [0.06, 0.24, 0.4, 0.24, 0.06];
       const smooth = data.dist.map((_, i) => {
         let sum = 0;
@@ -416,6 +416,8 @@
     setMascot('wP');
     show('game');
     renderProgress();
+    trailAt = null;
+    renderTrail();
     updateHud();
     presentRound();
   }
@@ -448,6 +450,8 @@
     setMascot(TIERS[state.best] ? TIERS[state.best].piece : 'wP');
     show('game');
     renderProgress();
+    trailAt = null;
+    renderTrail();
     updateHud();
     presentRound();
   }
@@ -471,6 +475,31 @@
   function presentRound() {
     renderRound();
     countdown(enableRound);
+  }
+
+  /* The trail board: one square per 10 points, your best piece as the runner.
+     The last row lights up from 600 and the whole board fills at 700. */
+  let trailAt = null;
+  function renderTrail() {
+    const el = $('trail');
+    if (!el || !state) return;
+    const idx = Math.min(69, Math.floor(state.score / 10));
+    const landed = trailAt !== null && idx > trailAt;
+    trailAt = idx;
+    let cells = '';
+    for (let i = 0; i < 70; i++) {
+      const row = Math.floor(i / 10);
+      const cls = ['ts'];
+      if ((row + i) % 2) cls.push('dark');
+      if (i <= idx) cls.push('seen');
+      cells += `<div class="${cls.join(' ')}">`
+        + (i === idx ? `<img class="runner" src="${pieceSrc(TIERS[state.best].piece)}" alt="" />` : '')
+        + (i === idx && landed ? '<span class="ripple"></span>' : '')
+        + '</div>';
+    }
+    el.innerHTML = cells;
+    el.classList.toggle('endgame', state.score >= 600);
+    el.classList.toggle('finished', state.score >= 700);
   }
 
   function enableRound() {
@@ -649,6 +678,7 @@
     saveRun(state.index + 1);
     updateHud();
     renderProgress();
+    renderTrail();
     advanceId = setTimeout(nextRound, hit ? 2750 : 2600);
   }
 
@@ -909,7 +939,7 @@
       <li>Switching tabs pauses the clock. Leaving mid-match keeps your run - the home button then says <b>Resume match</b>.</li>
       <li>Finished scores go anonymously to a daily board, so the result screen can say how you placed. No account, no name.</li>
       <li>After a miss you can see what other players answered on that prompt.</li>
-      <li>Rarer answers earn a bigger piece. Best answer of the day is the King.</li>
+      <li>Rarer answers earn a bigger piece. The rarest answer of the day is <b>one in a Chellion</b>.</li>
       <li>Most prompts are open-ended; a few show a board and want the best move in SAN or UCI.</li>
       <li>A new board unlocks at <b>local midnight</b> on your own clock.</li>
     </ul>

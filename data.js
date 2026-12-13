@@ -9,7 +9,7 @@
     bishop: { id: 'bishop', name: 'Bishop', score: 45,  rank: 3, piece: 'wB', color: 'var(--tier-bishop)', blurb: 'Quiet diagonal. A strong find.' },
     rook:   { id: 'rook',   name: 'Rook',   score: 65,  rank: 4, piece: 'wR', color: 'var(--tier-rook)',   blurb: 'Heavy piece. Few get this far.' },
     queen:  { id: 'queen',  name: 'Queen',  score: 85,  rank: 5, piece: 'wQ', color: 'var(--tier-queen)',  blurb: 'A crushing find. Almost nobody sees it.' },
-    king:   { id: 'king',   name: 'King',   score: 100, rank: 6, piece: 'wK', color: 'var(--tier-king)',   blurb: 'A deep, immortal find. Almost nobody.' }
+    king:   { id: 'king',   name: 'One in a Chellion', score: 100, rank: 6, piece: 'wK', color: 'var(--tier-king)',   blurb: 'The rarest answer in the whole board. One in a Chellion.' }
   };
 
   const BANDS = [

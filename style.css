@@ -311,6 +311,51 @@ body[data-screen="game"] .mascot-wander {
 
 .players-line { margin-top: 8px; color: #4e6b2c; }
 
+/* The trail: ten squares a row, one row per hundred points. */
+.trail {
+  display: grid;
+  grid-template-columns: repeat(10, 12px);
+  grid-auto-rows: 12px;
+  gap: 2px;
+  width: max-content;
+  margin: 0 auto 12px;
+  padding: 4px;
+  background: #fbfaefcc;
+  border: 1.5px solid var(--line-dark);
+}
+.trail .ts { position: relative; background: var(--board-light); }
+.trail .ts.dark { background: #d7dfc6; }
+.trail .ts.seen { background: var(--lime-soft); }
+.trail.endgame .ts:nth-child(n+61) { box-shadow: inset 0 0 0 1px var(--lime); }
+.trail.endgame .ts:nth-child(n+61).seen { background: var(--lime); }
+.trail.finished .ts { background: var(--lime); }
+.trail .runner {
+  position: absolute;
+  left: -3px;
+  top: -4px;
+  width: 18px;
+  height: 18px;
+  z-index: 2;
+  animation: trailPop .45s var(--ease-out);
+  filter: drop-shadow(0 2px 0 #00000022);
+}
+.trail .ripple {
+  position: absolute;
+  inset: -2px;
+  border: 2px solid var(--tier-bishop);
+  border-radius: 50%;
+  animation: trailRipple .6s var(--ease-out) forwards;
+}
+@keyframes trailPop {
+  0% { transform: translateY(-12px) scale(.7); opacity: 0; }
+  60% { transform: translateY(2px) scale(1.12); opacity: 1; }
+  100% { transform: translateY(0) scale(1); }
+}
+@keyframes trailRipple {
+  from { transform: scale(.3); opacity: .85; }
+  to { transform: scale(1.9); opacity: 0; }
+}
+
 /* ------------------------------------------------------------------ buttons */
 .btn {
   padding: 9px 16px;
