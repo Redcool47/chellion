@@ -20,7 +20,7 @@
     { min: 521, tier: 'king',   range: '521+',    verdict: 'Grandmaster. Nearly perfect board.' }
   ];
 
-  const EPOCH_DATE = '2026-07-16';
+  const EPOCH_DATE = '2026-12-13';
   const ROUNDS = 7;
 
   window.KR = { TIERS, BANDS, EPOCH_DATE, ROUNDS };

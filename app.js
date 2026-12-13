@@ -748,7 +748,7 @@
       rows.push(`<button class="archive-day" data-day="${d}">DAY #${d}<span>${dateForDay(d)}</span></button>`);
     }
     $('dialog-title').textContent = 'Archive';
-    $('dialog-body').innerHTML = `<p>Replay an earlier board. Practice only - it doesn’t change today’s record.</p><div class="archive-list">${rows.join('')}</div>`;
+    $('dialog-body').innerHTML = `<p>Replay an earlier board. Practice only - it doesn’t change today’s record.</p><div class="archive-list">${rows.join('') || '<p class="muted small">Nothing here yet - the archive fills up as days pass.</p>'}</div>`;
     $('dialog').showModal();
   };
 
