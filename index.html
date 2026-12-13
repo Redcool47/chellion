@@ -1,20 +1,20 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#f2f1e4" />
-  <title>Chellion · the daily chess quiz</title>
+  <title>Chellion Â· the daily chess quiz</title>
   <meta name="description" content="Chellion is a daily chess quiz: seven prompts, twenty-five seconds each, rarer answers earn bigger pieces." />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Chellion · the daily chess quiz" />
+  <meta property="og:title" content="Chellion Â· the daily chess quiz" />
   <meta property="og:description" content="Seven chess prompts a day, twenty-five seconds each. Rarer answers rank higher." />
-  <meta property="og:url" content="https://redcool47.github.io/chellion/" />
-  <meta property="og:image" content="https://redcool47.github.io/chellion/assets/mascot-pawn.png" />
+  <meta property="og:url" content="https://chellion.webmadefast.workers.dev/" />
+  <meta property="og:image" content="https://chellion.webmadefast.workers.dev/assets/mascot-pawn.png" />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="Chellion · the daily chess quiz" />
+  <meta name="twitter:title" content="Chellion Â· the daily chess quiz" />
   <meta name="twitter:description" content="Seven chess prompts a day, twenty-five seconds each. Rarer answers rank higher." />
-  <meta name="twitter:image" content="https://redcool47.github.io/chellion/assets/mascot-pawn.png" />
+  <meta name="twitter:image" content="https://chellion.webmadefast.workers.dev/assets/mascot-pawn.png" />
   <link rel="icon" href="assets/pieces/wN.svg" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -40,7 +40,7 @@
           <path d="M2 14h20v2H2zM2 4l4 6 6-8 6 8 4-6v8H2z" />
         </svg>
       </button>
-      <button class="icon-btn" id="archive-btn" aria-label="Archive">⟲</button>
+      <button class="icon-btn" id="archive-btn" aria-label="Archive">âŸ²</button>
       <button class="icon-btn" data-open="help" aria-label="How to play">?</button>
     </nav>
   </header>
@@ -59,9 +59,9 @@
         <img id="mascot-img" src="assets/mascot-pawn.png" alt="" />
       </div>
 
-      <button id="begin-btn" class="btn btn-start btn-begin">▼ BEGIN MATCH ▼</button>
+      <button id="begin-btn" class="btn btn-start btn-begin">â–¼ BEGIN MATCH â–¼</button>
       <div id="landing-note" class="landing-note" hidden></div>
-      <div class="dive-meta"><span id="day-label">DAY #151</span><span class="sep">·</span><span id="reset-label">RESETS IN --:--:--</span></div>
+      <div class="dive-meta"><span id="day-label">DAY #151</span><span class="sep">Â·</span><span id="reset-label">RESETS IN --:--:--</span></div>
       <div class="dive-meta" id="record-line" hidden></div>
     </section>
 
@@ -89,7 +89,7 @@
             <div id="board" class="board" role="img" aria-label="Chess position"></div>
             <div id="board-meta" class="board-meta"></div>
           </div>
-          <div class="prompt-hint" id="prompt-hint">▼ rarer answers rank higher ▼</div>
+          <div class="prompt-hint" id="prompt-hint">â–¼ rarer answers rank higher â–¼</div>
           <div class="feedback" id="feedback" hidden></div>
         </article>
 
@@ -101,10 +101,10 @@
             </svg>
             <span id="seconds">25</span>
           </div>
-          <input id="answer" type="text" maxlength="256" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="your answer…" aria-label="Your answer" disabled />
+          <input id="answer" type="text" maxlength="256" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="your answerâ€¦" aria-label="Your answer" disabled />
           <button id="dive-btn" class="btn btn-move" disabled>MOVE</button>
         </div>
-        <div id="countdown" class="countdown" hidden>get set · clock starts in <b id="countdown-n">3</b></div>
+        <div id="countdown" class="countdown" hidden>get set Â· clock starts in <b id="countdown-n">3</b></div>
       </div>
     </section>
 
@@ -114,20 +114,20 @@
         <div class="summary-score"><span id="sum-score">0</span><small>/700</small></div>
         <div class="band" id="sum-band"></div>
       <p class="peer-line" id="peer-line" hidden></p>
-        <div class="sum-meta" id="sum-depth">TOP PIECE · PAWN</div>
+        <div class="sum-meta" id="sum-depth">TOP PIECE Â· PAWN</div>
         <div class="summary-actions">
           <button id="copy-btn" class="btn">COPY RESULT</button>
-          <button id="again-btn" class="btn btn-start">PLAY AGAIN ↻</button>
+          <button id="again-btn" class="btn btn-start">PLAY AGAIN â†»</button>
           <button class="btn" data-open="help">HOW TO PLAY</button>
         </div>
         <div class="sum-list" id="sum-list"></div>
-        <p class="summary-note">Piece weights are curated; the player count comes from today’s anonymous board.</p>
+        <p class="summary-note">Piece weights are curated; the player count comes from todayâ€™s anonymous board.</p>
       </div>
     </section>
   </main>
 
   <footer class="footer" id="footer">
-    <span>CHELLION</span><span class="sep">·</span><span>a daily chess quiz</span>
+    <span>CHELLION</span><span class="sep">Â·</span><span>a daily chess quiz</span>
   </footer>
 
   <div class="mascot mascot-wander" id="wander" aria-hidden="true">
@@ -137,7 +137,7 @@
   <dialog id="dialog" class="dialog">
     <div class="dialog-head">
       <h2 id="dialog-title">How to play</h2>
-      <button id="dialog-close" class="icon-btn" aria-label="Close">✕</button>
+      <button id="dialog-close" class="icon-btn" aria-label="Close">âœ•</button>
     </div>
     <div id="dialog-body" class="dialog-body"></div>
   </dialog>
