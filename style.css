@@ -87,25 +87,38 @@ img { -webkit-user-drag: none; }
 .scene-board {
   position: absolute;
   left: 50%;
-  bottom: -14vh;
-  width: 170vw;
-  height: 68vh;
-  transform: translateX(-50%) perspective(680px) rotateX(64deg);
+  bottom: -10vh;
+  width: 190vw;
+  height: 74vh;
+  transform: translateX(-50%) perspective(680px) rotateX(62deg);
   background-image: repeating-conic-gradient(from 0deg, #c3d5aa 0% 25%, #dbe6c6 0% 50%);
   background-size: 12.5% 12.5%;
-  opacity: .85;
-  mask-image: linear-gradient(180deg, transparent 0%, #000 32%, #000 74%, transparent 100%);
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 32%, #000 74%, transparent 100%);
+  opacity: .9;
+  mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
 }
+
+/* Blocky clouds, drawn as stepped rectangles. */
+.scene-clouds { position: absolute; inset: 0; pointer-events: none; }
+.scene-clouds span {
+  position: absolute;
+  width: clamp(140px, 22vw, 320px);
+  aspect-ratio: 64 / 20;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 20' shape-rendering='crispEdges' fill='%23e9f0da'%3E%3Crect x='12' y='14' width='40' height='6'/%3E%3Crect x='18' y='10' width='26' height='4'/%3E%3Crect x='24' y='6' width='12' height='4'/%3E%3Crect x='8' y='16' width='4' height='4'/%3E%3Crect x='52' y='16' width='4' height='4'/%3E%3C/svg%3E") no-repeat center / contain;
+  opacity: .9;
+}
+.scene-clouds .cl1 { top: 6%; left: 8%; }
+.scene-clouds .cl2 { top: 16%; right: 6%; width: clamp(180px, 30vw, 420px); opacity: .8; }
+.scene-clouds .cl3 { top: 2%; left: 44%; width: clamp(120px, 18vw, 260px); opacity: .7; }
 
 /* The runner stands on the perspective floor, one square per 1/64 of the day. */
 .scene-floor {
   position: absolute;
   left: 50%;
-  bottom: -14vh;
-  width: 170vw;
-  height: 68vh;
-  transform: translateX(-50%) perspective(680px) rotateX(64deg);
+  bottom: -10vh;
+  width: 190vw;
+  height: 74vh;
+  transform: translateX(-50%) perspective(680px) rotateX(62deg);
   display: grid;
   grid-template-columns: repeat(8, 1fr);
   grid-template-rows: repeat(8, 1fr);
@@ -115,7 +128,7 @@ img { -webkit-user-drag: none; }
   width: 58%;
   align-self: end;
   justify-self: center;
-  transform: rotateX(-64deg);
+  transform: rotateX(-62deg);
   transform-origin: 50% 100%;
   opacity: 0;
   transition: opacity .4s var(--ease-out);
@@ -124,9 +137,9 @@ img { -webkit-user-drag: none; }
 body[data-screen="game"] .scene-runner { opacity: .72; }
 .scene-runner.pop { animation: sceneHop .5s var(--ease-out); }
 @keyframes sceneHop {
-  0% { transform: rotateX(-64deg) translateY(-8px) scale(.78); }
-  60% { transform: rotateX(-64deg) translateY(2px) scale(1.06); }
-  100% { transform: rotateX(-64deg) translateY(0) scale(1); }
+  0% { transform: rotateX(-62deg) translateY(-8px) scale(.78); }
+  60% { transform: rotateX(-62deg) translateY(2px) scale(1.06); }
+  100% { transform: rotateX(-62deg) translateY(0) scale(1); }
 }
 
 .scatter {
@@ -140,18 +153,18 @@ body[data-screen="game"] .scene-runner { opacity: .72; }
   opacity: .3;
   filter: saturate(.6) brightness(.85) drop-shadow(0 12px 8px #0000000e);
 }
-.s1 { width: clamp(86px, 11vw, 168px); left: 2%; top: 50%; transform: rotate(-72deg); }
-.s2 { width: clamp(58px, 6vw, 96px); left: 15%; top: 74%; transform: rotate(24deg); opacity: .42; }
-.s3 { width: clamp(72px, 8vw, 118px); right: 13%; top: 68%; transform: rotate(104deg); opacity: .44; }
-.s4 { width: clamp(64px, 7vw, 108px); right: 2%; top: 48%; transform: rotate(66deg); opacity: .48; }
-.s5 { width: clamp(50px, 5.5vw, 84px); left: 27%; bottom: 6%; transform: rotate(-38deg); opacity: .4; }
-.s6 { width: clamp(74px, 8.5vw, 128px); right: 27%; bottom: 4%; transform: rotate(14deg); opacity: .38; }
-.s7 { width: clamp(78px, 10vw, 150px); left: -1%; top: 26%; transform: rotate(18deg); opacity: .34; }
-.s8 { width: clamp(60px, 7vw, 104px); right: 7%; top: 20%; transform: rotate(-14deg); opacity: .3; }
-.s9 { width: clamp(46px, 5vw, 72px); left: 38%; bottom: 24%; transform: rotate(-12deg); opacity: .28; }
-.s10 { width: clamp(70px, 8vw, 124px); right: -2%; top: 66%; transform: rotate(-30deg); opacity: .34; }
-.s11 { width: clamp(56px, 6vw, 92px); left: 7%; top: 10%; transform: rotate(58deg); opacity: .26; }
-.s12 { width: clamp(94px, 12vw, 176px); right: 20%; bottom: -3%; transform: rotate(8deg); opacity: .3; }
+.s1 { width: clamp(96px, 12vw, 180px); left: 1%; top: 56%; transform: rotate(-96deg); }
+.s2 { width: clamp(64px, 6.5vw, 104px); left: 16%; top: 78%; transform: rotate(104deg); opacity: .42; }
+.s3 { width: clamp(80px, 9vw, 128px); right: 12%; top: 72%; transform: rotate(84deg); opacity: .44; }
+.s4 { width: clamp(70px, 7.5vw, 116px); right: 1%; top: 54%; transform: rotate(96deg); opacity: .48; }
+.s5 { width: clamp(56px, 6vw, 92px); left: 28%; bottom: 3%; transform: rotate(-78deg); opacity: .4; }
+.s6 { width: clamp(82px, 9vw, 138px); right: 26%; bottom: 2%; transform: rotate(92deg); opacity: .38; }
+.s7 { width: clamp(86px, 11vw, 160px); left: 0%; top: 28%; transform: rotate(102deg); opacity: .34; }
+.s8 { width: clamp(66px, 7.5vw, 112px); right: 6%; top: 22%; transform: rotate(-88deg); opacity: .3; }
+.s9 { width: clamp(50px, 5.5vw, 78px); left: 38%; bottom: 20%; transform: rotate(-84deg); opacity: .28; }
+.s10 { width: clamp(76px, 8.5vw, 132px); right: -1%; top: 70%; transform: rotate(-92deg); opacity: .34; }
+.s11 { width: clamp(62px, 6.5vw, 100px); left: 6%; top: 12%; transform: rotate(88deg); opacity: .26; }
+.s12 { width: clamp(100px, 13vw, 190px); right: 19%; bottom: -5%; transform: rotate(82deg); opacity: .3; }
 
 .scene-dither {
   position: absolute;
