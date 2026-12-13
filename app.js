@@ -161,6 +161,54 @@
   const showPeerForDay = (date, score) =>
     api(`/dist?date=${encodeURIComponent(date)}&score=${score}`).then(showPeer);
 
+  // Score curve for the day, with the player's own score marked.
+  const distPath = (pts) => {
+    if (pts.length < 2) return '';
+    let d = `M ${pts[0][0]} ${pts[0][1]}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i - 1] || pts[i];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[i + 2] || p2;
+      d += ` C ${p1[0] + (p2[0] - p0[0]) / 6} ${p1[1] + (p2[1] - p0[1]) / 6}`
+        + ` ${p2[0] - (p3[0] - p1[0]) / 6} ${p2[1] - (p3[1] - p1[1]) / 6}`
+        + ` ${p2[0]} ${p2[1]}`;
+    }
+    return d;
+  };
+  const showDist = (date, score) => {
+    const box = $('dist-graph');
+    if (!box) return;
+    box.hidden = true;
+    api(`/hist?date=${encodeURIComponent(date)}`).then((data) => {
+      if (!data || !data.count || data.count < 3) return;
+      const H = 90;
+      const top = 14;
+      const max = Math.max(1, ...Object.values(data.buckets));
+      const pts = [];
+      for (let b = 0; b <= 700; b += 20) {
+        const n = data.buckets[b] || 0;
+        pts.push([b, H - 4 - (n / max) * (H - top - 4)]);
+      }
+      const at = (s) => {
+        const i = Math.min(pts.length - 1, Math.floor(s / 20));
+        const a = pts[i];
+        const b = pts[Math.min(pts.length - 1, i + 1)];
+        const f = (s - a[0]) / Math.max(1, b[0] - a[0]);
+        return a[1] + (b[1] - a[1]) * f;
+      };
+      const line = distPath(pts);
+      const youY = at(score);
+      $('dist-svg').innerHTML = `
+        <path d="${line} L 700 ${H} L 0 ${H} Z" fill="var(--tier-bishop)" opacity=".14" />
+        <path d="${line}" fill="none" stroke="var(--tier-bishop)" stroke-width="2.5" stroke-linecap="round" />
+        <line x1="${score}" y1="${youY}" x2="${score}" y2="${H}" stroke="var(--tier-queen)" stroke-width="1.5" stroke-dasharray="3 3" />
+        <circle cx="${score}" cy="${youY}" r="4.5" fill="var(--tier-queen)" />
+        <text x="${Math.min(660, Math.max(24, score))}" y="${Math.max(10, youY - 8)}" text-anchor="middle" font-family="Silkscreen, monospace" font-size="11" fill="var(--tier-queen)">YOU</text>`;
+      box.hidden = false;
+    });
+  };
+
   // What other players answered, fetched once per day and only after a miss.
   let popularity = null;
   let popularityFor = null;
@@ -648,6 +696,7 @@
     }).join('');
 
     $('peer-line').hidden = true;
+    $('dist-graph').hidden = true;
     if (!practice) {
       saveToday({ score, best: state.best, band: band.tier });
       recordDay({ score, best: state.best, band: band.tier });
@@ -655,7 +704,8 @@
       state.rounds.forEach((r) => {
         if (r.answer && r.prompt.id) answers[r.prompt.id] = r.answer.trim();
       });
-      submitScore({ date: dateForDay(activeDay), player: playerId(), answers });
+      const date = dateForDay(activeDay);
+      submitScore({ date, player: playerId(), answers }).then(() => showDist(date, score));
     }
     $('copy-btn').textContent = shareLabel();
     stopLandingNote();
@@ -843,6 +893,7 @@
       setMascot(top.piece);
       $('peer-line').hidden = true;
       showPeerForDay(dateForDay(day), saved.result.score);
+      showDist(dateForDay(day), saved.result.score);
       return;
     }
     const run = loadRun();
