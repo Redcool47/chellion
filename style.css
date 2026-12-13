@@ -723,6 +723,15 @@ body[data-screen="game"] .mascot-wander {
 /* ------------------------------------------------------- record and settings */
 #record-line { margin-top: 6px; }
 
+.peer-line {
+  margin: 8px 0 0;
+  font-family: var(--display);
+  font-size: 10px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--green-deep);
+}
+
 .settings-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
 .settings-row .btn { font-size: 11px; padding: 7px 12px; }
 

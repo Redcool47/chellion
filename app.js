@@ -7,6 +7,8 @@
   const STORE_KEY = 'chellion-daily-v1';
   const STATS_KEY = 'chellion-stats-v1';
   const PREFS_KEY = 'chellion-prefs-v1';
+  const PLAYER_KEY = 'chellion-player-v1';
+  const API = 'https://chellion-api.webmadefast.workers.dev';
   const CRESTS = [
     { id: 'pawn', at: 0 }, { id: 'knight', at: 3 }, { id: 'bishop', at: 7 },
     { id: 'rook', at: 14 }, { id: 'queen', at: 30 }, { id: 'king', at: 60 }
@@ -191,6 +193,42 @@
     writeJSON(STATS_KEY, s);
     return s;
   };
+
+  // Anonymous local id: a replay updates your score instead of stacking a second one.
+  const playerId = () => {
+    let id = '';
+    try { id = localStorage.getItem(PLAYER_KEY) || ''; } catch { /* private mode */ }
+    if (!/^[a-z0-9]{8,64}$/.test(id)) {
+      id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+      try { localStorage.setItem(PLAYER_KEY, id); } catch { /* private mode */ }
+    }
+    return id;
+  };
+
+  const api = async (path, init) => {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 5000);
+    try {
+      const r = await fetch(`${API}${path}`, { ...init, signal: ctrl.signal });
+      return r.ok ? await r.json() : null;
+    } catch { return null; } finally { clearTimeout(t); }
+  };
+
+  const showPeer = (data) => {
+    const el = $('peer-line');
+    if (!data || !data.count) { el.hidden = true; return; }
+    el.textContent = `better than ${data.betterThan}% of ${data.count} player${data.count === 1 ? '' : 's'} today`;
+    el.hidden = false;
+  };
+
+  const submitScore = (payload) => api('/submit', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  }).then(showPeer);
+
+  const showPeerForDay = (d, score) =>
+    api(`/dist?day=${encodeURIComponent(d)}&score=${score}`).then(showPeer);
 
   let prefs = Object.assign({ muted: false, contrast: false, crest: 'pawn' }, readJSON(PREFS_KEY, {}));
   const savePrefs = () => writeJSON(PREFS_KEY, prefs);
@@ -614,9 +652,15 @@
       </div>`;
     }).join('');
 
+    $('peer-line').hidden = true;
     if (!practice) {
       saveToday({ score, best: state.best, band: band.tier });
       recordDay({ score, best: state.best, band: band.tier });
+      const answers = {};
+      state.rounds.forEach((r) => {
+        if (r.answer && r.prompt.id) answers[r.prompt.id] = r.answer.trim().toLowerCase().slice(0, 60);
+      });
+      submitScore({ day: localDay(), player: playerId(), score, answers });
     }
     $('copy-btn').textContent = shareLabel();
     stopLandingNote();
@@ -743,6 +787,7 @@
       <li><b>7 prompts</b>, one at a time, 25s on the clock.</li>
       <li>Wrong answers can be retried until the clock runs out; a near miss gets a <b>did you mean</b> correction you can take with Enter.</li>
       <li>Switching tabs pauses the clock. Leaving mid-match keeps your run - the home button then says <b>Resume match</b>.</li>
+      <li>Finished scores go anonymously to a daily board, so the result screen can say how you placed. No account, no name.</li>
       <li>Rarer answers earn a bigger piece. Best answer of the day is the King.</li>
       <li>Most prompts are open-ended; a few show a board and want the best move in SAN or UCI.</li>
       <li>A new board unlocks at <b>local midnight</b> on your own clock.</li>
@@ -787,6 +832,8 @@
       $('sum-depth').innerHTML = `TOP PIECE · <img src="${pieceSrc(top.piece)}" alt="" /> ${esc(top.name.toUpperCase())} · DAY #${day}`;
       $('sum-list').innerHTML = '<div class="sum-row"><div class="sum-prompt">Today’s board is already recorded in this browser.</div><div class="sum-answer">Play again to chase a better piece.</div></div>';
       setMascot(top.piece);
+      $('peer-line').hidden = true;
+      showPeerForDay(localDay(), saved.result.score);
       return;
     }
     const run = loadRun();
