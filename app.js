@@ -5,6 +5,12 @@
   const { TIERS, BANDS, EPOCH_DATE, ROUNDS, CATEGORIES, BANK, pickDay } = window.KR;
   const ROUND_SECONDS = 25;
   const STORE_KEY = 'chellion-daily-v1';
+  const STATS_KEY = 'chellion-stats-v1';
+  const PREFS_KEY = 'chellion-prefs-v1';
+  const CRESTS = [
+    { id: 'pawn', at: 0 }, { id: 'knight', at: 3 }, { id: 'bishop', at: 7 },
+    { id: 'rook', at: 14 }, { id: 'queen', at: 30 }, { id: 'king', at: 60 }
+  ];
   const ORDER = ['pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
   const $ = (id) => document.getElementById(id);
   const pieceSrc = (p) => `assets/pieces/${p}.svg`;
@@ -138,8 +144,85 @@
   let state = null;
   let timerId = 0;
   let advanceId = 0;
+  let timerEnd = 0;
+  let pausedLeft = 0;
 
-  const stopTimer = () => { clearInterval(timerId); timerId = 0; };
+  const stopTimer = () => { clearInterval(timerId); timerId = 0; pausedLeft = 0; };
+
+  /* ------------------------------------------------------- record and prefs */
+  const readJSON = (key, fallback) => {
+    try {
+      const v = JSON.parse(localStorage.getItem(key) || 'null');
+      return v && typeof v === 'object' ? v : fallback;
+    } catch { return fallback; }
+  };
+  const writeJSON = (key, value) => {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode */ }
+  };
+
+  const loadStats = () => Object.assign({
+    history: {}, gamesPlayed: 0, totalScore: 0, bestScore: 0,
+    currentStreak: 0, maxStreak: 0, lastPlayed: ''
+  }, readJSON(STATS_KEY, {}));
+
+  // Best score of the day wins; the streak counts consecutive days played.
+  const recordDay = (result) => {
+    const s = loadStats();
+    const key = localDay();
+    const prev = s.history[key];
+    s.history[key] = {
+      score: Math.max(result.score, prev ? prev.score : 0),
+      best: prev && prev.score >= result.score ? prev.best : result.best,
+    };
+    if (!prev) {
+      s.gamesPlayed += 1;
+      s.totalScore += result.score;
+    } else if (result.score > prev.score) {
+      s.totalScore += result.score - prev.score;
+    }
+    s.bestScore = Math.max(s.bestScore, result.score);
+    if (s.lastPlayed !== key) {
+      const y = new Date();
+      y.setDate(y.getDate() - 1);
+      s.currentStreak = s.lastPlayed === localDay(y) ? s.currentStreak + 1 : 1;
+      s.maxStreak = Math.max(s.maxStreak, s.currentStreak);
+      s.lastPlayed = key;
+    }
+    writeJSON(STATS_KEY, s);
+    return s;
+  };
+
+  let prefs = Object.assign({ muted: false, contrast: false, crest: 'pawn' }, readJSON(PREFS_KEY, {}));
+  const savePrefs = () => writeJSON(PREFS_KEY, prefs);
+  const crestId = () => {
+    const open = CRESTS.filter((c) => loadStats().maxStreak >= c.at).map((c) => c.id);
+    return open.includes(prefs.crest) ? prefs.crest : 'pawn';
+  };
+  const applyPrefs = () => {
+    document.documentElement.dataset.contrast = prefs.contrast ? 'high' : 'normal';
+  };
+  const applyCrest = () => {
+    const id = crestId();
+    $('mascot-img').src = id === 'pawn' ? 'assets/mascot-pawn.png' : pieceSrc(TIERS[id].piece);
+  };
+
+  /* Sound is synthesised, so there are no audio files to ship. */
+  let audioCtx = null;
+  const beep = (freq, ms = 100, type = 'triangle', level = 0.04) => {
+    if (prefs.muted) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.value = level;
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + ms / 1000);
+    } catch { /* no audio available */ }
+  };
 
   const loadToday = () => {
     try {
@@ -149,7 +232,8 @@
   };
 
   const saveToday = (result) => {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify({ day, result })); } catch { /* private mode */ }
+    const prev = loadToday();
+    writeJSON(STORE_KEY, { day, result: prev && prev.result.score > result.score ? prev.result : result });
   };
 
   /* ----------------------------------------------------------------- screens */
@@ -345,13 +429,17 @@
 
   function startTimer() {
     stopTimer();
-    const started = Date.now();
+    timerEnd = Date.now() + ROUND_SECONDS * 1000;
+    runTimer();
+  }
+
+  function runTimer() {
     const ring = $('timer-ring');
     const secs = $('seconds');
     const timer = $('timer');
 
     const paint = () => {
-      const left = Math.max(0, ROUND_SECONDS - (Date.now() - started) / 1000);
+      const left = Math.max(0, (timerEnd - Date.now()) / 1000);
       secs.textContent = Math.ceil(left);
       ring.style.strokeDashoffset = String(138.23 * (1 - left / ROUND_SECONDS));
       timer.classList.toggle('warn', left <= 7);
@@ -363,6 +451,20 @@
     paint();
     timerId = setInterval(paint, 100);
   }
+
+  /* A hidden tab must not spend the player's clock. */
+  const pauseTimer = () => {
+    if (!timerId || pausedLeft) return;
+    pausedLeft = Math.max(0, (timerEnd - Date.now()) / 1000);
+    clearInterval(timerId);
+    timerId = 0;
+  };
+  const resumeTimer = () => {
+    if (!pausedLeft || !state || state.locked) return;
+    timerEnd = Date.now() + pausedLeft * 1000;
+    pausedLeft = 0;
+    runTimer();
+  };
 
   /* ------------------------------------------------------------------ submit */
   const shakeCard = () => {
@@ -428,6 +530,7 @@
 
   function showHit(p, hit) {
     const tier = TIERS[hit.tier];
+    beep(400 + tier.rank * 70, 120);
     const fb = $('feedback');
     fb.style.setProperty('--tier-color', `var(${tier.color.slice(4, -1)})`);
     fb.innerHTML = `
@@ -442,6 +545,7 @@
   }
 
   function showMiss(p, timedOut, typed) {
+    beep(140, 220, 'sawtooth', 0.05);
     const fb = $('feedback');
     fb.style.setProperty('--tier-color', 'var(--ink-soft)');
     const top = p.answers[0];
@@ -454,6 +558,7 @@
   }
 
   function showRetry(typed) {
+    beep(210, 55, 'square', 0.025);
     const fb = $('feedback');
     fb.style.setProperty('--tier-color', 'var(--ink-soft)');
     fb.innerHTML = `
@@ -507,7 +612,11 @@
       </div>`;
     }).join('');
 
-    if (!practice) saveToday({ score, best: state.best, band: band.tier });
+    if (!practice) {
+      saveToday({ score, best: state.best, band: band.tier });
+      recordDay({ score, best: state.best, band: band.tier });
+    }
+    $('copy-btn').textContent = shareLabel();
     stopLandingNote();
     updateResetLabel();
     setMascot(top.piece);
@@ -519,6 +628,20 @@
     const band = BANDS.slice().reverse().find((b) => score >= b.min) || BANDS[0];
     return `CHELLION · DAY #${activeDay} · ${score}/700 · ${band.verdict}`;
   };
+
+  const shareLabel = () => (navigator.share ? 'SHARE RESULT' : 'COPY RESULT');
+
+  async function shareResult() {
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'Chellion', text: resultLine(), url: location.href });
+        $('copy-btn').textContent = 'SHARED ✓';
+        setTimeout(() => { $('copy-btn').textContent = shareLabel(); }, 1600);
+        return;
+      } catch { /* the sheet was dismissed or unsupported: fall back to copy */ }
+    }
+    copyResult();
+  }
 
   async function copyResult() {
     const line = resultLine();
@@ -537,7 +660,7 @@
       ta.remove();
     }
     $('copy-btn').textContent = ok ? 'COPIED ✓' : 'COPY FAILED';
-    if (ok) setTimeout(() => { $('copy-btn').textContent = 'COPY RESULT'; }, 1600);
+    if (ok) setTimeout(() => { $('copy-btn').textContent = shareLabel(); }, 1600);
   }
 
   /* ------------------------------------------------------------------ landing */
@@ -547,7 +670,17 @@
     $('reset-label').textContent = `RESETS IN ${pad(Math.floor(s / 3600))}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`;
   }
 
+  function renderRecord() {
+    const s = loadStats();
+    const el = $('record-line');
+    if (!s.gamesPlayed) { el.hidden = true; return; }
+    const avg = Math.round(s.totalScore / s.gamesPlayed);
+    el.textContent = `${s.currentStreak}-DAY STREAK · BEST ${s.bestScore} · AVG ${avg}`;
+    el.hidden = false;
+  }
+
   function stopLandingNote() {
+    renderRecord();
     const saved = loadToday();
     const note = $('landing-note');
     if (!saved) {
@@ -578,13 +711,36 @@
     $('dialog').showModal();
   };
 
+  const recordBlock = () => {
+    const s = loadStats();
+    if (!s.gamesPlayed) return '<p class="muted small">No finished boards yet - today is day one.</p>';
+    const avg = Math.round(s.totalScore / s.gamesPlayed);
+    const row = (k, v) => `<div class="tier-line"><span class="tier-chip">${k}</span><span class="muted small">${v}</span></div>`;
+    return row('PLAYED', s.gamesPlayed) + row('BEST', `${s.bestScore}/700`) + row('AVERAGE', `${avg}/700`)
+      + row('STREAK', `${s.currentStreak} now · ${s.maxStreak} best`);
+  };
+
+  const crestBlock = () => {
+    const s = loadStats();
+    const current = crestId();
+    return `<p class="muted small">Your landing mascot. Longer streaks unlock the bigger pieces.</p>
+      <div class="crest-grid">${CRESTS.map((c) => {
+        const open = s.maxStreak >= c.at;
+        return `<button class="crest${open ? '' : ' locked'}${c.id === current ? ' on' : ''}" data-crest="${c.id}"${open ? '' : ' disabled'} aria-pressed="${c.id === current}">
+          <img src="${pieceSrc(TIERS[c.id].piece)}" alt="" />
+          <span>${TIERS[c.id].name}</span>
+          <small>${c.at ? c.at + '-day' : 'start'}</small>
+        </button>`;
+      }).join('')}</div>`;
+  };
+
   const HELP = () => `
     <p>Seven prompts. Twenty-five seconds each. Type an answer - a wrong one doesn’t lock you out.</p>
     <h3>The match</h3>
     <ul>
       <li><b>7 prompts</b>, one at a time, 25s on the clock.</li>
       <li>Wrong answers can be retried until the clock runs out; a near miss gets a <b>did you mean</b> correction you can take with Enter.</li>
-      <li>Leaving mid-match keeps your run - the home button then says <b>Resume match</b>.</li>
+      <li>Switching tabs pauses the clock. Leaving mid-match keeps your run - the home button then says <b>Resume match</b>.</li>
       <li>Rarer answers earn a bigger piece. Best answer of the day is the King.</li>
       <li>Most prompts are open-ended; a few show a board and want the best move in SAN or UCI.</li>
       <li>A new board unlocks at <b>local midnight</b> on your own clock.</li>
@@ -596,6 +752,16 @@
     }).join('')}
     <h3>Results (out of 700)</h3>
     ${BANDS.map((b) => `<div class="tier-line"><span class="tier-chip tier-${b.tier}">${b.range}</span><span class="muted small">${esc(b.verdict)}</span></div>`).join('')}
+    <h3>Your record</h3>
+    ${recordBlock()}
+    <h3>Crest</h3>
+    ${crestBlock()}
+    <h3>Settings</h3>
+    <div class="settings-row">
+      <button class="btn" data-pref="muted">SOUND ${prefs.muted ? 'OFF' : 'ON'}</button>
+      <button class="btn" data-pref="contrast">CONTRAST ${prefs.contrast ? 'HIGH' : 'NORMAL'}</button>
+    </div>
+    <p class="muted small">Sound and contrast are saved in this browser.</p>
     <p class="day-top">Piece art: lichess cburnett set (open source). Weights are curated for this fan build.</p>`;
 
   function openDialog() {
@@ -612,6 +778,7 @@
       const top = TIERS[saved.result.best] || TIERS.pawn;
       show('summary');
       $('sum-title').textContent = 'MATCH COMPLETE';
+      $('copy-btn').textContent = shareLabel();
       $('sum-score').textContent = saved.result.score;
       $('sum-band').textContent = band.verdict;
       $('sum-band').style.setProperty('--band-color', `var(${TIERS[band.tier].color.slice(4, -1)})`);
@@ -628,11 +795,10 @@
   $('dive-btn').addEventListener('click', () => submit(false));
   $('again-btn').addEventListener('click', () => {
     if (practice) return startDive(activeDay);
-    try { localStorage.removeItem(STORE_KEY); } catch { /* ignore */ }
     stopLandingNote();
     startDive();
   });
-  $('copy-btn').addEventListener('click', copyResult);
+  $('copy-btn').addEventListener('click', shareResult);
   $('home-btn').addEventListener('click', () => {
     practice = false;
     activeDay = day;
@@ -645,10 +811,29 @@
   document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', openDialog));
   $('archive-btn').addEventListener('click', openArchive);
   $('dialog-body').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-day]');
-    if (!b) return;
-    $('dialog').close();
-    startDive(Number(b.dataset.day));
+    const dayBtn = e.target.closest('[data-day]');
+    if (dayBtn) {
+      $('dialog').close();
+      startDive(Number(dayBtn.dataset.day));
+      return;
+    }
+    const prefBtn = e.target.closest('[data-pref]');
+    if (prefBtn) {
+      const key = prefBtn.dataset.pref;
+      prefs[key] = !prefs[key];
+      savePrefs();
+      applyPrefs();
+      $('dialog-body').innerHTML = HELP();
+      if (key === 'muted' && !prefs.muted) beep(520, 90);
+      return;
+    }
+    const crestBtn = e.target.closest('[data-crest]');
+    if (crestBtn) {
+      prefs.crest = crestBtn.dataset.crest;
+      savePrefs();
+      applyCrest();
+      $('dialog-body').innerHTML = HELP();
+    }
   });
 
   $('answer').addEventListener('keydown', (e) => {
@@ -666,7 +851,15 @@
     }
   });
 
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pauseTimer(); else resumeTimer();
+  });
+  window.addEventListener('pageshow', resumeTimer);
+  window.addEventListener('focus', resumeTimer);
+
   /* --------------------------------------------------------------------- init */
+  applyPrefs();
+  applyCrest();
   $('day-label').textContent = `DAY #${day}`;
   updateResetLabel();
   setInterval(updateResetLabel, 1000);

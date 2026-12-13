@@ -719,3 +719,59 @@ body[data-screen="game"] .mascot-wander {
     transition-duration: .001ms !important;
   }
 }
+
+/* ------------------------------------------------------- record and settings */
+#record-line { margin-top: 6px; }
+
+.settings-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+.settings-row .btn { font-size: 11px; padding: 7px 12px; }
+
+.crest-grid { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.crest {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 78px;
+  padding: 6px 4px;
+  border: 2px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: 9px;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.crest img { width: 26px; height: 30px; object-fit: contain; }
+.crest small { font-size: 8px; color: var(--ink-soft); letter-spacing: 0; }
+.crest:hover:not([disabled]), .crest:focus-visible { border-color: var(--green); background: var(--lime-soft); outline: none; }
+.crest.on { border-color: var(--green); background: var(--lime-soft); box-shadow: inset 0 0 0 1px var(--green); }
+.crest[disabled] { opacity: .45; cursor: not-allowed; }
+
+/* High contrast: darker ink, stronger lines and focus rings. */
+html[data-contrast="high"] {
+  --cream: #fffdf2;
+  --cream-2: #f6f2da;
+  --paper: #fffef8;
+  --ink: #0d1806;
+  --ink-soft: #33402a;
+  --line: #7f8a68;
+  --line-dark: #4f5a3c;
+  --green: #1f330d;
+  --green-deep: #0b1503;
+  --lime: #5f7d16;
+  --lime-soft: #d8e8a0;
+  --board-light: #f4f2e0;
+  --board-dark: #6d8f4f;
+  --tier-pawn: #46523a;
+  --tier-knight: #35541a;
+  --tier-bishop: #075e57;
+  --tier-rook: #6f4109;
+  --tier-queen: #70214a;
+  --tier-king: #7a5600;
+}
+html[data-contrast="high"] :focus-visible { outline: 3px solid #0b1503; outline-offset: 2px; }
+html[data-contrast="high"] .prompt-card,
+html[data-contrast="high"] .dialog,
+html[data-contrast="high"] .summary-card { border-width: 4px; }
