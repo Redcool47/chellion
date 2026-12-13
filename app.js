@@ -500,6 +500,26 @@
     el.innerHTML = cells;
     el.classList.toggle('endgame', state.score >= 600);
     el.classList.toggle('finished', state.score >= 700);
+    moveSceneRunner();
+  }
+
+  /* The same runner on the real background board: one square per 1/64 of the day. */
+  function moveSceneRunner() {
+    const grid = $('scene-cells');
+    if (!grid || !state) return;
+    if (!grid.childElementCount) {
+      grid.innerHTML = Array.from({ length: 64 }, () => '<span></span>').join('')
+        + `<img class="scene-runner" id="scene-runner" src="${pieceSrc('wP')}" alt="" />`;
+    }
+    const runner = $('scene-runner');
+    const idx = Math.min(63, Math.floor(state.score / 700 * 63));
+    const row = 7 - Math.floor(idx / 8);
+    const col = idx % 8;
+    runner.style.gridArea = `${row + 1} / ${col + 1}`;
+    runner.src = pieceSrc(TIERS[state.best].piece);
+    runner.classList.remove('pop');
+    void runner.offsetWidth;
+    runner.classList.add('pop');
   }
 
   function enableRound() {

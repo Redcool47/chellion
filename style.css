@@ -98,6 +98,37 @@ img { -webkit-user-drag: none; }
   -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 32%, #000 74%, transparent 100%);
 }
 
+/* The runner stands on the perspective floor, one square per 1/64 of the day. */
+.scene-floor {
+  position: absolute;
+  left: 50%;
+  bottom: -14vh;
+  width: 170vw;
+  height: 68vh;
+  transform: translateX(-50%) perspective(680px) rotateX(64deg);
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  pointer-events: none;
+}
+.scene-runner {
+  width: 58%;
+  align-self: end;
+  justify-self: center;
+  transform: rotateX(-64deg);
+  transform-origin: 50% 100%;
+  opacity: 0;
+  transition: opacity .4s var(--ease-out);
+  grid-area: 8 / 1;
+}
+body[data-screen="game"] .scene-runner { opacity: .72; }
+.scene-runner.pop { animation: sceneHop .5s var(--ease-out); }
+@keyframes sceneHop {
+  0% { transform: rotateX(-64deg) translateY(-8px) scale(.78); }
+  60% { transform: rotateX(-64deg) translateY(2px) scale(1.06); }
+  100% { transform: rotateX(-64deg) translateY(0) scale(1); }
+}
+
 .scatter {
   position: absolute;
   opacity: .34;
