@@ -15,38 +15,30 @@
   <meta name="twitter:title" content="Chellion · the daily chess quiz" />
   <meta name="twitter:description" content="Seven chess prompts a day, twenty-five seconds each. Rarer answers rank higher." />
   <meta name="twitter:image" content="https://chellion.webmadefast.workers.dev/assets/mascot-pawn.png" />
-  <link rel="icon" href="assets/pieces/wN.svg" />
+  <link rel="icon" href="assets/pieces-px/wN.svg" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div id="scene" aria-hidden="true">
     <div class="scene-board"></div>
-    <img class="scatter s1" src="assets/pieces/bN.svg" alt="" />
-    <img class="scatter s2" src="assets/pieces/bP.svg" alt="" />
-    <img class="scatter s3 g" src="assets/pieces/wB.svg" alt="" />
-    <img class="scatter s4" src="assets/pieces/bR.svg" alt="" />
-    <img class="scatter s5" src="assets/pieces/bP.svg" alt="" />
-    <img class="scatter s6 g" src="assets/pieces/wQ.svg" alt="" />
-    <img class="scatter s7 g" src="assets/pieces/wN.svg" alt="" />
-    <img class="scatter s8" src="assets/pieces/bB.svg" alt="" />
-    <img class="scatter s9 g" src="assets/pieces/wP.svg" alt="" />
-    <img class="scatter s10" src="assets/pieces/bQ.svg" alt="" />
-    <img class="scatter s11 g" src="assets/pieces/wR.svg" alt="" />
-    <img class="scatter s12" src="assets/pieces/bK.svg" alt="" />
+    <img class="scatter s1" src="assets/pieces-px/bN.svg" alt="" />
+    <img class="scatter s2" src="assets/pieces-px/bP.svg" alt="" />
+    <img class="scatter s3 g" src="assets/pieces-px/wB.svg" alt="" />
+    <img class="scatter s4" src="assets/pieces-px/bR.svg" alt="" />
+    <img class="scatter s5" src="assets/pieces-px/bP.svg" alt="" />
+    <img class="scatter s6 g" src="assets/pieces-px/wQ.svg" alt="" />
+    <img class="scatter s7 g" src="assets/pieces-px/wN.svg" alt="" />
+    <img class="scatter s8" src="assets/pieces-px/bB.svg" alt="" />
+    <img class="scatter s9 g" src="assets/pieces-px/wP.svg" alt="" />
+    <img class="scatter s10" src="assets/pieces-px/bQ.svg" alt="" />
+    <img class="scatter s11 g" src="assets/pieces-px/wR.svg" alt="" />
+    <img class="scatter s12" src="assets/pieces-px/bK.svg" alt="" />
+    <div class="scene-dither"></div>
     <div class="scene-fade"></div>
   </div>
 
   <svg class="filters" width="0" height="0" aria-hidden="true" focusable="false">
-    <defs>
-      <filter id="px" x="-6%" y="-6%" width="112%" height="112%">
-        <feGaussianBlur stdDeviation="0.35" />
-        <feComponentTransfer>
-          <feFuncR type="discrete" tableValues="0 0.3 0.55 0.8 1" />
-          <feFuncG type="discrete" tableValues="0 0.3 0.55 0.8 1" />
-          <feFuncB type="discrete" tableValues="0 0.3 0.55 0.8 1" />
-        </feComponentTransfer>
-      </filter>
-    </defs>
+    <defs></defs>
   </svg>
 
   <header class="topbar">

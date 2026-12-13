@@ -100,14 +100,14 @@ img { -webkit-user-drag: none; }
 
 .scatter {
   position: absolute;
-  opacity: .5;
-  filter: grayscale(1) sepia(.55) hue-rotate(45deg) saturate(.7) brightness(.86) drop-shadow(0 14px 10px #00000010);
+  opacity: .34;
+  filter: saturate(.75) brightness(.95) drop-shadow(0 12px 8px #0000000e);
   user-select: none;
   pointer-events: none;
 }
 .scatter.g {
-  filter: sepia(1) hue-rotate(58deg) saturate(2) brightness(.72) drop-shadow(0 14px 10px #00000010);
-  opacity: .5;
+  opacity: .3;
+  filter: saturate(.6) brightness(.85) drop-shadow(0 12px 8px #0000000e);
 }
 .s1 { width: clamp(86px, 11vw, 168px); left: 2%; top: 50%; transform: rotate(-72deg); }
 .s2 { width: clamp(58px, 6vw, 96px); left: 15%; top: 74%; transform: rotate(24deg); opacity: .42; }
@@ -122,6 +122,15 @@ img { -webkit-user-drag: none; }
 .s11 { width: clamp(56px, 6vw, 92px); left: 7%; top: 10%; transform: rotate(58deg); opacity: .26; }
 .s12 { width: clamp(94px, 12vw, 176px); right: 20%; bottom: -3%; transform: rotate(8deg); opacity: .3; }
 
+.scene-dither {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(#2b3a2118 1px, transparent 1px);
+  background-size: 4px 4px;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
 .scene-fade {
   position: absolute;
   inset: 0;
@@ -129,11 +138,11 @@ img { -webkit-user-drag: none; }
   pointer-events: none;
 }
 
-/* Stepped palette so the vector pieces read as pixel art. */
-.filters { position: absolute; width: 0; height: 0; overflow: hidden; }
-.board img, .fb-piece, .fb-runner, .tier-chip img, .sum-tier img, .crest img, #rank-img {
-  filter: url(#px);
+/* Pixel pieces keep their hard edges at any size. */
+.board img, .fb-piece, .fb-runner, .tier-chip img, .sum-tier img, .crest img, #rank-img, .scatter {
+  image-rendering: pixelated;
 }
+.filters { display: none; }
 
 /* ------------------------------------------------------------------- shell */
 .topbar {

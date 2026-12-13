@@ -15,7 +15,7 @@
   ];
   const ORDER = ['pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
   const $ = (id) => document.getElementById(id);
-  const pieceSrc = (p) => `assets/pieces/${p}.svg`;
+  const pieceSrc = (p) => `assets/pieces-px/${p}.svg`;
 
   /* ---------------------------------------------------------------- utilities */
   const norm = (s) => String(s)
