@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const { TIERS, BANDS, EPOCH_DATE, ROUNDS, CATEGORIES, BANK, pickDay } = window.KR;
+  const { TIERS, BANDS, EPOCH_DATE, ROUNDS } = window.KR;
   const ROUND_SECONDS = 25;
   const STORE_KEY = 'chellion-daily-v1';
   const STATS_KEY = 'chellion-stats-v1';
@@ -26,43 +26,6 @@
     .replace(/\b(the|a|an)\b/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-
-  const levenshtein = (a, b) => {
-    if (a === b) return 0;
-    if (!a.length) return b.length;
-    if (!b.length) return a.length;
-    let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
-    for (let i = 1; i <= a.length; i++) {
-      const cur = [i];
-      for (let j = 1; j <= b.length; j++) {
-        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-      }
-      prev = cur;
-    }
-    return prev[b.length];
-  };
-
-  // Closest accepted answer for a near-miss; the player confirms it before it scores.
-  const suggestAnswer = (prompt, typed) => {
-    const board = prompt.kind === 'board';
-    const clean = (s) => {
-      const t = norm(s);
-      return board ? t.replace(/[+#]/g, '').replace(/\s+/g, '') : t;
-    };
-    const q = clean(typed);
-    if (!q) return null;
-    let best = null;
-    let bestD = Infinity;
-    prompt.answers.forEach((a) => {
-      [a.display, ...a.aliases].forEach((t) => {
-        const d = levenshtein(q, clean(t));
-        if (d < bestD) { bestD = d; best = a; }
-      });
-    });
-    if (!best) return null;
-    const limit = Math.max(1, Math.min(3, Math.floor(clean(best.display).length / 6)));
-    return bestD <= limit ? best : null;
-  };
 
   const localDay = (d = new Date()) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -88,59 +51,22 @@
   const day = dayNumber();
   let activeDay = day;
   let practice = false;
-  let prompts = pickDay(activeDay);
+  let prompts = [];
 
-  /* Prompt/answer bank lives in the GitHub repo; cache it and fall back to the bundled copy. */
-  const BANK_URL = 'https://raw.githubusercontent.com/Redcool47/Chellion-promt-answer/main/data.json';
-  const BANK_CACHE = 'chellion-bank-v1';
-
-  const mergeBank = (remote) => {
-    if (!remote || typeof remote !== 'object') return false;
-    let merged = 0;
-    CATEGORIES.forEach((cat) => {
-      const list = remote[cat];
-      if (!Array.isArray(list) || !list.length) return;
-      if (!list.every((p) => p && typeof p.text === 'string' && Array.isArray(p.answers) && p.answers.length)) return;
-      BANK[cat] = list;
-      merged++;
-    });
-    if (merged) window.KR.applyRarity();
-    return merged > 0;
+  // Prompts come from the Worker; the answer pools never reach the browser.
+  const loadPrompts = async (d) => {
+    const res = await api(`/day?date=${dateForDay(d)}`);
+    if (!res || !Array.isArray(res.prompts) || res.prompts.length !== ROUNDS) return null;
+    return res.prompts;
   };
 
-  (async () => {
-    try {
-      const cached = JSON.parse(localStorage.getItem(BANK_CACHE) || 'null');
-      if (cached && mergeBank(cached)) prompts = pickDay(activeDay);
-    } catch { /* ignore a bad cache */ }
-    try {
-      const ctl = new AbortController();
-      const abort = setTimeout(() => ctl.abort(), 3000);
-      const res = await fetch(BANK_URL, { signal: ctl.signal, cache: 'no-cache' });
-      clearTimeout(abort);
-      if (!res.ok) return;
-      const remote = await res.json();
-      if (mergeBank(remote)) {
-        prompts = pickDay(activeDay);
-        try { localStorage.setItem(BANK_CACHE, JSON.stringify(remote)); } catch { /* storage full */ }
-      }
-    } catch { /* offline: keep the bundled or cached bank */ }
-  })();
-
-  const findAnswer = (prompt, typed) => {
-    const q = norm(typed);
-    if (!q) return null;
-    const hit = prompt.answers.find((a) =>
-      norm(a.display) === q || a.aliases.some((al) => norm(al) === q));
-    if (hit) return hit;
-    if (prompt.kind === 'board') {
-      const bare = q.replace(/[+#]/g, '').replace(/\s+/g, '');
-      return prompt.answers.find((a) =>
-        norm(a.display).replace(/[+#]/g, '').replace(/\s+/g, '') === bare ||
-        a.aliases.some((al) => norm(al).replace(/[+#]/g, '').replace(/\s+/g, '') === bare)) || null;
-    }
-    return null;
+  const offlineNote = () => {
+    const note = $('landing-note');
+    note.textContent = 'Can’t reach the board. Check your connection and try again.';
+    note.hidden = false;
   };
+
+  try { localStorage.removeItem('chellion-bank-v1'); } catch { /* ignore */ }
 
   /* ------------------------------------------------------------------- state */
   let state = null;
@@ -229,8 +155,8 @@
     body: JSON.stringify(payload),
   }).then(showPeer);
 
-  const showPeerForDay = (d, score) =>
-    api(`/dist?day=${encodeURIComponent(d)}&score=${score}`).then(showPeer);
+  const showPeerForDay = (date, score) =>
+    api(`/dist?date=${encodeURIComponent(date)}&score=${score}`).then(showPeer);
 
   let prefs = Object.assign({ muted: false, contrast: false, crest: 'pawn' }, readJSON(PREFS_KEY, {}));
   const savePrefs = () => writeJSON(PREFS_KEY, prefs);
@@ -340,13 +266,12 @@
   }
 
   /* ------------------------------------------------------------- saved run */
-  const RUN_KEY = 'chellion-run-v1';
+  const RUN_KEY = 'chellion-run-v2';
   const loadRun = () => {
     try {
       const r = JSON.parse(localStorage.getItem(RUN_KEY) || 'null');
       if (!r || r.day !== day || !Array.isArray(r.results) || r.index < 0 || r.index >= ROUNDS) return null;
-      const valid = r.results.every((x, i) => !x || (prompts[i] && x.id === prompts[i].id));
-      return valid ? r : null;
+      return r;
     } catch { return null; }
   };
   const clearRun = () => { try { localStorage.removeItem(RUN_KEY); } catch { /* ignore */ } };
@@ -356,21 +281,26 @@
     try {
       localStorage.setItem(RUN_KEY, JSON.stringify({
         day, index: next, score: state.score, best: state.best,
-        results: state.rounds.map((r) => ({ id: r.prompt.id, outcome: r.outcome, answer: r.answer, tier: r.tier ? r.tier.display : null })),
+        results: state.rounds.map((r) => ({
+          id: r.prompt.id, outcome: r.outcome, answer: r.answer,
+          tier: r.tier ? { tier: r.tier.tier, display: r.tier.display } : null,
+        })),
       }));
     } catch { /* ignore */ }
   };
 
   /* ------------------------------------------------------------------- round */
-  function startDive(practiceDay) {
+  async function startDive(practiceDay) {
     clearTimeout(advanceId);
     stopTimer();
     practice = practiceDay != null;
     activeDay = practice ? practiceDay : day;
-    prompts = pickDay(activeDay);
+    const loaded = await loadPrompts(activeDay);
+    if (!loaded) { offlineNote(); return; }
+    prompts = loaded;
     if (!practice) clearRun();
     state = {
-      index: 0, score: 0, best: 'pawn', locked: false,
+      index: 0, score: 0, best: 'pawn', locked: false, checking: false,
       rounds: prompts.map((p) => ({ prompt: p, outcome: null }))
     };
     setMascot('wP');
@@ -380,21 +310,28 @@
     presentRound();
   }
 
-  function resumeDive(run) {
+  async function resumeDive(run) {
     clearTimeout(advanceId);
     stopTimer();
     practice = false;
     activeDay = day;
-    prompts = pickDay(day);
+    const loaded = await loadPrompts(day);
+    if (!loaded) { offlineNote(); return; }
+    prompts = loaded;
+    // The bank can change between builds; an old run that no longer lines up is dropped.
+    if (run.results.some((r, i) => r && r.id !== prompts[i].id)) {
+      clearRun();
+      return startDive();
+    }
     state = {
-      index: run.index, score: run.score, best: run.best, locked: false,
+      index: run.index, score: run.score, best: run.best, locked: false, checking: false,
       rounds: prompts.map((p, i) => {
         const r = run.results[i];
         return {
           prompt: p,
           outcome: r ? r.outcome : null,
           answer: r ? r.answer : undefined,
-          tier: r && r.tier ? p.answers.find((a) => a.display === r.tier) || null : null,
+          tier: r && r.tier ? r.tier : null,
         };
       }),
     };
@@ -527,23 +464,37 @@
 
     const round = state.rounds[state.index];
     const p = round.prompt;
-    const hit = timedOut ? null : findAnswer(p, typed);
 
-    // a wrong guess doesn't end the round - only the clock does
-    if (!hit && !timedOut) {
-      const fix = suggestAnswer(p, typed);
-      if (fix) {
-        input.value = fix.display;
-        input.select();
-        showCorrection(typed, fix.display);
+    if (timedOut) return settle(round, null, true, '');
+
+    // The answer pools live on the server, so grading is one round trip.
+    state.checking = true;
+    input.disabled = true;
+    $('dive-btn').disabled = true;
+    api('/guess', { date: dateForDay(activeDay), id: p.id, guess: typed }).then((res) => {
+      state.checking = false;
+      if (!state || state.locked) return;
+      input.disabled = false;
+      $('dive-btn').disabled = false;
+      if (!res) {
+        showRetry(typed, 'the board is offline - try again');
         return;
       }
+      if (res.suggest) {
+        input.value = res.suggest.display;
+        input.select();
+        showCorrection(typed, res.suggest.display);
+        return;
+      }
+      if (res.hit) return settle(round, res.hit, false, typed);
       showRetry(typed);
       shakeCard();
       input.select();
-      return;
-    }
+    });
+  }
 
+  function settle(round, hit, timedOut, typed) {
+    const input = $('answer');
     state.locked = true;
     stopTimer();
     input.disabled = true;
@@ -557,11 +508,18 @@
       round.tier = hit;
       state.score += TIERS[hit.tier].score;
       if (TIERS[hit.tier].rank > TIERS[state.best].rank) state.best = hit.tier;
-      showHit(p, hit);
+      showHit(round.prompt, hit);
     } else {
       round.outcome = 'miss';
       round.answer = timedOut ? '' : typed;
-      showMiss(p, timedOut, typed);
+      showMiss(round.prompt, timedOut, typed);
+      // A timeout never asked the server, so fetch the popular pick for the reveal.
+      if (timedOut) {
+        api('/guess', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ date: dateForDay(activeDay), id: round.prompt.id, guess: '__' }),
+        }).then((res) => { if (res && res.top) fillTop(res.top); });
+      }
     }
 
     saveRun(state.index + 1);
@@ -590,23 +548,29 @@
     beep(140, 220, 'sawtooth', 0.05);
     const fb = $('feedback');
     fb.style.setProperty('--tier-color', 'var(--ink-soft)');
-    const top = p.answers[0];
     fb.innerHTML = `
       <div class="fb-tier fb-bad">${timedOut ? '⏱ Out of time' : '✕ No move'}</div>
       <div class="fb-line">${timedOut ? 'The clock took the turn.' : `“${esc(typed)}” isn’t in the pool.`}</div>
-      <div class="fb-sub">top answer · ${esc(top.display)}${top.count ? ` (${fmt(top.count)})` : ''}</div>`;
+      <div class="fb-sub" id="fb-top" hidden></div>`;
     fb.hidden = false;
     $('prompt-hint').hidden = true;
   }
 
-  function showRetry(typed) {
+  function fillTop(top) {
+    const el = $('fb-top');
+    if (!el || !top || !top.display) return;
+    el.textContent = `top answer · ${top.display}${top.count ? ` (${fmt(top.count)})` : ''}`;
+    el.hidden = false;
+  }
+
+  function showRetry(typed, hint) {
     beep(210, 55, 'square', 0.025);
     const fb = $('feedback');
     fb.style.setProperty('--tier-color', 'var(--ink-soft)');
     fb.innerHTML = `
       <div class="fb-tier fb-bad">✕ No move</div>
       <div class="fb-line">“${esc(typed)}” isn’t in the pool.</div>
-      <div class="fb-sub">try again · the clock is still running</div>`;
+      <div class="fb-sub">${hint || 'try again · the clock is still running'}</div>`;
     fb.hidden = false;
   }
 
@@ -649,7 +613,7 @@
         <div class="sum-prompt">${esc(r.prompt.text)}</div>
         <div class="sum-answer">${r.outcome === 'hit'
           ? `you said <b>${esc(r.answer)}</b>${norm(r.answer) === norm(r.tier.display) ? '' : ` · ${esc(r.tier.display)}`}`
-          : `<b>${esc(r.prompt.answers[0].display)}</b> was the top pick`}</div>
+          : `<b>${esc(r.answer || 'no answer')}</b> · not in the pool`}</div>
         <div class="sum-tier ${t ? 'tier-' + t.id : 'miss'}">${t ? `<img src="${pieceSrc(t.piece)}" alt="" /> ${esc(t.name)}` : 'MISS'}</div>
       </div>`;
     }).join('');
@@ -660,9 +624,9 @@
       recordDay({ score, best: state.best, band: band.tier });
       const answers = {};
       state.rounds.forEach((r) => {
-        if (r.answer && r.prompt.id) answers[r.prompt.id] = r.answer.trim().toLowerCase().slice(0, 60);
+        if (r.answer && r.prompt.id) answers[r.prompt.id] = r.answer.trim();
       });
-      submitScore({ day: localDay(), player: playerId(), score, answers });
+      submitScore({ date: dateForDay(activeDay), player: playerId(), answers });
     }
     $('copy-btn').textContent = shareLabel();
     stopLandingNote();
@@ -835,7 +799,7 @@
       $('sum-list').innerHTML = '<div class="sum-row"><div class="sum-prompt">Today’s board is already recorded in this browser.</div><div class="sum-answer">Play again to chase a better piece.</div></div>';
       setMascot(top.piece);
       $('peer-line').hidden = true;
-      showPeerForDay(localDay(), saved.result.score);
+      showPeerForDay(dateForDay(day), saved.result.score);
       return;
     }
     const run = loadRun();
@@ -853,7 +817,6 @@
   $('home-btn').addEventListener('click', () => {
     practice = false;
     activeDay = day;
-    prompts = pickDay(day);
     show('landing');
     stopLandingNote();
     setMascot(TIERS[state && state.best || 'pawn'].piece);
