@@ -720,6 +720,19 @@
     el.hidden = false;
   }
 
+  // How many players are on today's board; fetched once per day.
+  let playersFor = null;
+  function renderPlayers() {
+    if (playersFor === day) return;
+    playersFor = day;
+    api(`/dist?date=${encodeURIComponent(dateForDay(day))}&score=0`).then((res) => {
+      const el = $('players-line');
+      if (!el || !res || !res.count || playersFor !== day) return;
+      el.textContent = `${res.count} player${res.count === 1 ? '' : 's'} on today’s board`;
+      el.hidden = false;
+    });
+  }
+
   function stopLandingNote() {
     renderRecord();
     const saved = loadToday();
@@ -849,6 +862,7 @@
     activeDay = day;
     show('landing');
     stopLandingNote();
+    renderPlayers();
     setMascot(TIERS[state && state.best || 'pawn'].piece);
   });
   $('dialog-close').addEventListener('click', () => $('dialog').close());
@@ -908,6 +922,7 @@
   updateResetLabel();
   setInterval(updateResetLabel, 1000);
   stopLandingNote();
+  renderPlayers();
   show('landing');
   if (location.hash === '#play') startDive();
 })();

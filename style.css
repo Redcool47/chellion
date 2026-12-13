@@ -263,6 +263,30 @@ body[data-screen="game"] .mascot-wander {
   color: var(--ink-soft);
 }
 
+.quick-rules {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 18px 0 0;
+}
+.quick-rules span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 1.5px solid var(--line-dark);
+  background: #fbfaefcc;
+  font-family: var(--display);
+  font-size: 10px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.quick-rules img { width: 15px; height: 15px; }
+
+.players-line { margin-top: 8px; color: #4e6b2c; }
+
 /* ------------------------------------------------------------------ buttons */
 .btn {
   padding: 9px 16px;
