@@ -672,7 +672,8 @@
     $('prompt-hint').hidden = true;
     const track = fb.querySelector('.fb-track');
     const runner = fb.querySelector('.fb-runner');
-    requestAnimationFrame(() => requestAnimationFrame(() => track.classList.add('run')));
+    // A timer, not rAF: the reveal must also animate while the tab is hidden.
+    setTimeout(() => track.classList.add('run'), 30);
     setTimeout(() => {
       runner.src = pieceSrc(tier.piece);
       runner.classList.add('promoted');
