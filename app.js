@@ -1,0 +1,676 @@
+/* Chellion — daily chess quiz engine. */
+(function () {
+  'use strict';
+
+  const { TIERS, BANDS, EPOCH_DATE, ROUNDS, CATEGORIES, BANK, pickDay } = window.KR;
+  const ROUND_SECONDS = 25;
+  const STORE_KEY = 'chellion-daily-v1';
+  const ORDER = ['pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
+  const $ = (id) => document.getElementById(id);
+  const pieceSrc = (p) => `assets/pieces/${p}.svg`;
+
+  /* ---------------------------------------------------------------- utilities */
+  const norm = (s) => String(s)
+    .toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[’'`]/g, '')
+    .replace(/[^a-z0-9 ]/g, ' ')
+    .replace(/\b(the|a|an)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const levenshtein = (a, b) => {
+    if (a === b) return 0;
+    if (!a.length) return b.length;
+    if (!b.length) return a.length;
+    let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      for (let j = 1; j <= b.length; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      prev = cur;
+    }
+    return prev[b.length];
+  };
+
+  // Closest accepted answer for a near-miss; the player confirms it before it scores.
+  const suggestAnswer = (prompt, typed) => {
+    const board = prompt.kind === 'board';
+    const clean = (s) => {
+      const t = norm(s);
+      return board ? t.replace(/[+#]/g, '').replace(/\s+/g, '') : t;
+    };
+    const q = clean(typed);
+    if (!q) return null;
+    let best = null;
+    let bestD = Infinity;
+    prompt.answers.forEach((a) => {
+      [a.display, ...a.aliases].forEach((t) => {
+        const d = levenshtein(q, clean(t));
+        if (d < bestD) { bestD = d; best = a; }
+      });
+    });
+    if (!best) return null;
+    const limit = Math.max(1, Math.min(3, Math.floor(clean(best.display).length / 6)));
+    return bestD <= limit ? best : null;
+  };
+
+  const localDay = (d = new Date()) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+  // Calendar days (UTC-midnight math) so DST never shifts the day number.
+  const dayNumber = (d = new Date()) => {
+    const [y, m, dd] = localDay(d).split('-').map(Number);
+    const [ey, em, ed] = EPOCH_DATE.split('-').map(Number);
+    return Math.round((Date.UTC(y, m - 1, dd) - Date.UTC(ey, em - 1, ed)) / 864e5) + 1;
+  };
+
+  const nextReset = (d = new Date()) => {
+    const t = new Date(d);
+    t.setHours(24, 0, 0, 0); // local midnight
+    return t;
+  };
+
+  const fmt = (n) => n == null ? '' : n.toLocaleString('en-US');
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const pad = (n) => String(n).padStart(2, '0');
+
+  /* ------------------------------------------------------------------- day */
+  const day = dayNumber();
+  let activeDay = day;
+  let practice = false;
+  let prompts = pickDay(activeDay);
+
+  /* Prompt/answer bank lives in the GitHub repo; cache it and fall back to the bundled copy. */
+  const BANK_URL = 'https://raw.githubusercontent.com/Redcool47/Chellion-promt-answer/main/data.json';
+  const BANK_CACHE = 'chellion-bank-v1';
+
+  const mergeBank = (remote) => {
+    if (!remote || typeof remote !== 'object') return false;
+    let merged = 0;
+    CATEGORIES.forEach((cat) => {
+      const list = remote[cat];
+      if (!Array.isArray(list) || !list.length) return;
+      if (!list.every((p) => p && typeof p.text === 'string' && Array.isArray(p.answers) && p.answers.length)) return;
+      BANK[cat] = list;
+      merged++;
+    });
+    if (merged) window.KR.applyRarity();
+    return merged > 0;
+  };
+
+  (async () => {
+    try {
+      const cached = JSON.parse(localStorage.getItem(BANK_CACHE) || 'null');
+      if (cached && mergeBank(cached)) prompts = pickDay(activeDay);
+    } catch { /* ignore a bad cache */ }
+    try {
+      const ctl = new AbortController();
+      const abort = setTimeout(() => ctl.abort(), 3000);
+      const res = await fetch(BANK_URL, { signal: ctl.signal, cache: 'no-cache' });
+      clearTimeout(abort);
+      if (!res.ok) return;
+      const remote = await res.json();
+      if (mergeBank(remote)) {
+        prompts = pickDay(activeDay);
+        try { localStorage.setItem(BANK_CACHE, JSON.stringify(remote)); } catch { /* storage full */ }
+      }
+    } catch { /* offline: keep the bundled or cached bank */ }
+  })();
+
+  const findAnswer = (prompt, typed) => {
+    const q = norm(typed);
+    if (!q) return null;
+    const hit = prompt.answers.find((a) =>
+      norm(a.display) === q || a.aliases.some((al) => norm(al) === q));
+    if (hit) return hit;
+    if (prompt.kind === 'board') {
+      const bare = q.replace(/[+#]/g, '').replace(/\s+/g, '');
+      return prompt.answers.find((a) =>
+        norm(a.display).replace(/[+#]/g, '').replace(/\s+/g, '') === bare ||
+        a.aliases.some((al) => norm(al).replace(/[+#]/g, '').replace(/\s+/g, '') === bare)) || null;
+    }
+    return null;
+  };
+
+  /* ------------------------------------------------------------------- state */
+  let state = null;
+  let timerId = 0;
+  let advanceId = 0;
+
+  const stopTimer = () => { clearInterval(timerId); timerId = 0; };
+
+  const loadToday = () => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+      return saved && saved.day === day ? saved : null;
+    } catch { return null; }
+  };
+
+  const saveToday = (result) => {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify({ day, result })); } catch { /* private mode */ }
+  };
+
+  /* ----------------------------------------------------------------- screens */
+  function show(name) {
+    ['landing', 'game', 'summary'].forEach((id) => { $(id).hidden = id !== name; });
+    document.body.dataset.screen = name;
+    window.scrollTo({ top: 0 });
+  }
+
+  /* ----------------------------------------------------------------- mascot */
+  function setMascot(piece) {
+    [$('wander-img')].forEach((img) => {
+      if (img.getAttribute('src') === pieceSrc(piece)) return;
+      img.classList.remove('pop');
+      void img.offsetWidth;
+      img.setAttribute('src', pieceSrc(piece));
+      img.classList.add('pop');
+    });
+  }
+
+  /* ------------------------------------------------------------------- board */
+  const FILES = 'abcdefgh';
+
+  function renderBoard(fen) {
+    const board = $('board');
+    const chars = [];
+    for (const row of fen.split(' ')[0]) {
+      if (/\d/.test(row)) chars.push(...Array(Number(row)).fill(''));
+      else if (row !== '/') chars.push(row);
+    }
+    board.innerHTML = '';
+    chars.forEach((ch, i) => {
+      const r = Math.floor(i / 8);
+      const f = i % 8;
+      const sq = document.createElement('div');
+      sq.className = 'sq ' + ((r + f) % 2 ? 'dark' : 'light');
+      if (ch) {
+        const img = document.createElement('img');
+        img.src = pieceSrc((ch === ch.toUpperCase() ? 'w' : 'b') + ch.toUpperCase());
+        img.alt = '';
+        img.draggable = false;
+        sq.appendChild(img);
+      }
+      if (r === 7) sq.insertAdjacentHTML('beforeend', `<span class="coord file">${FILES[f]}</span>`);
+      if (f === 0) sq.insertAdjacentHTML('beforeend', `<span class="coord rank">${8 - r}</span>`);
+      board.appendChild(sq);
+    });
+    board.setAttribute('aria-label', 'Chess position: ' + fen);
+  }
+
+  /* ---------------------------------------------------------------- progress */
+  function renderProgress() {
+    $('progress').innerHTML = state.rounds.map((r, i) => {
+      const cls = r.outcome === 'hit' ? 'done' : r.outcome === 'miss' ? 'miss' : i === state.index ? 'current' : '';
+      return `<span class="pip ${cls}"></span>`;
+    }).join('');
+  }
+
+  function updateHud() {
+    const tier = TIERS[state.best];
+    $('rank-img').src = pieceSrc(tier.piece);
+    $('rank-name').textContent = tier.name.toUpperCase();
+    $('score').textContent = state.score;
+  }
+
+  /* ------------------------------------------------------------- saved run */
+  const RUN_KEY = 'chellion-run-v1';
+  const loadRun = () => {
+    try {
+      const r = JSON.parse(localStorage.getItem(RUN_KEY) || 'null');
+      if (!r || r.day !== day || !Array.isArray(r.results) || r.index < 0 || r.index >= ROUNDS) return null;
+      const valid = r.results.every((x, i) => !x || (prompts[i] && x.id === prompts[i].id));
+      return valid ? r : null;
+    } catch { return null; }
+  };
+  const clearRun = () => { try { localStorage.removeItem(RUN_KEY); } catch { /* ignore */ } };
+  const saveRun = (next) => {
+    if (!state || practice) return;
+    if (next >= ROUNDS) { clearRun(); return; }
+    try {
+      localStorage.setItem(RUN_KEY, JSON.stringify({
+        day, index: next, score: state.score, best: state.best,
+        results: state.rounds.map((r) => ({ id: r.prompt.id, outcome: r.outcome, answer: r.answer, tier: r.tier ? r.tier.display : null })),
+      }));
+    } catch { /* ignore */ }
+  };
+
+  /* ------------------------------------------------------------------- round */
+  function startDive(practiceDay) {
+    clearTimeout(advanceId);
+    stopTimer();
+    practice = practiceDay != null;
+    activeDay = practice ? practiceDay : day;
+    prompts = pickDay(activeDay);
+    if (!practice) clearRun();
+    state = {
+      index: 0, score: 0, best: 'pawn', locked: false,
+      rounds: prompts.map((p) => ({ prompt: p, outcome: null }))
+    };
+    setMascot('wP');
+    show('game');
+    renderProgress();
+    updateHud();
+    presentRound();
+  }
+
+  function resumeDive(run) {
+    clearTimeout(advanceId);
+    stopTimer();
+    practice = false;
+    activeDay = day;
+    prompts = pickDay(day);
+    state = {
+      index: run.index, score: run.score, best: run.best, locked: false,
+      rounds: prompts.map((p, i) => {
+        const r = run.results[i];
+        return {
+          prompt: p,
+          outcome: r ? r.outcome : null,
+          answer: r ? r.answer : undefined,
+          tier: r && r.tier ? p.answers.find((a) => a.display === r.tier) || null : null,
+        };
+      }),
+    };
+    setMascot(TIERS[state.best] ? TIERS[state.best].piece : 'wP');
+    show('game');
+    renderProgress();
+    updateHud();
+    presentRound();
+  }
+
+  function countdown(done) {
+    const el = $('countdown');
+    const n = $('countdown-n');
+    let left = 3;
+    el.hidden = false;
+    n.textContent = left;
+    const id = setInterval(() => {
+      left--;
+      if (left <= 0) {
+        clearInterval(id);
+        el.hidden = true;
+        done();
+      } else n.textContent = left;
+    }, 1000);
+  }
+
+  function presentRound() {
+    renderRound();
+    countdown(enableRound);
+  }
+
+  function enableRound() {
+    const input = $('answer');
+    input.disabled = false;
+    $('dive-btn').disabled = false;
+    if (matchMedia('(pointer: fine)').matches) input.focus({ preventScroll: true });
+    startTimer();
+  }
+
+  function renderRound() {
+    const p = state.rounds[state.index].prompt;
+    clearTimeout(advanceId);
+    $('prompt-kicker').textContent = `PROMPT ${state.index + 1} OF ${ROUNDS}`;
+    $('prompt-cat').textContent = p.category === 'bestmove' ? 'FIND THE MOVE' : p.category.toUpperCase();
+    $('prompt-text').textContent = p.text;
+    $('feedback').hidden = true;
+    $('feedback').innerHTML = '';
+    $('prompt-card').classList.remove('is-answered');
+    $('prompt-hint').hidden = p.kind === 'board';
+    $('prompt-hint').textContent = '▼ rarer answers rank higher ▼';
+
+    const wrap = $('board-wrap');
+    if (p.kind === 'board') {
+      renderBoard(p.fen);
+      const turn = p.fen.split(' ')[1] === 'w' ? 'WHITE' : 'BLACK';
+      $('board-meta').textContent = `${turn} TO MOVE`;
+      wrap.hidden = false;
+    } else wrap.hidden = true;
+
+    const input = $('answer');
+    $('answer-bar').hidden = false;
+    input.value = '';
+    input.disabled = true;
+    input.placeholder = p.kind === 'board' ? 'your move…' : 'your answer…';
+    $('dive-btn').disabled = true;
+    $('seconds').textContent = ROUND_SECONDS;
+    $('timer-ring').style.strokeDashoffset = '0';
+    $('timer').classList.remove('warn');
+
+    renderProgress();
+  }
+
+  function startTimer() {
+    stopTimer();
+    const started = Date.now();
+    const ring = $('timer-ring');
+    const secs = $('seconds');
+    const timer = $('timer');
+
+    const paint = () => {
+      const left = Math.max(0, ROUND_SECONDS - (Date.now() - started) / 1000);
+      secs.textContent = Math.ceil(left);
+      ring.style.strokeDashoffset = String(138.23 * (1 - left / ROUND_SECONDS));
+      timer.classList.toggle('warn', left <= 7);
+      if (left <= 0) {
+        stopTimer();
+        submit(true);
+      }
+    };
+    paint();
+    timerId = setInterval(paint, 100);
+  }
+
+  /* ------------------------------------------------------------------ submit */
+  const shakeCard = () => {
+    const card = $('prompt-card');
+    card.classList.remove('shake');
+    void card.offsetWidth;
+    card.classList.add('shake');
+  };
+
+  function submit(timedOut) {
+    if (!state || state.locked) return;
+    const input = $('answer');
+    const typed = input.value.trim();
+    if (!timedOut && !typed) {
+      shakeCard();
+      return;
+    }
+
+    const round = state.rounds[state.index];
+    const p = round.prompt;
+    const hit = timedOut ? null : findAnswer(p, typed);
+
+    // a wrong guess doesn't end the round - only the clock does
+    if (!hit && !timedOut) {
+      const fix = suggestAnswer(p, typed);
+      if (fix) {
+        input.value = fix.display;
+        input.select();
+        showCorrection(typed, fix.display);
+        return;
+      }
+      showRetry(typed);
+      shakeCard();
+      input.select();
+      return;
+    }
+
+    state.locked = true;
+    stopTimer();
+    input.disabled = true;
+    $('dive-btn').disabled = true;
+    $('answer-bar').hidden = true;
+    $('prompt-card').classList.add('is-answered');
+
+    if (hit) {
+      round.outcome = 'hit';
+      round.answer = typed;
+      round.tier = hit;
+      state.score += TIERS[hit.tier].score;
+      if (TIERS[hit.tier].rank > TIERS[state.best].rank) state.best = hit.tier;
+      showHit(p, hit);
+    } else {
+      round.outcome = 'miss';
+      round.answer = timedOut ? '' : typed;
+      showMiss(p, timedOut, typed);
+    }
+
+    saveRun(state.index + 1);
+    updateHud();
+    renderProgress();
+    advanceId = setTimeout(nextRound, hit ? 2100 : 2600);
+  }
+
+  function showHit(p, hit) {
+    const tier = TIERS[hit.tier];
+    const fb = $('feedback');
+    fb.style.setProperty('--tier-color', `var(${tier.color.slice(4, -1)})`);
+    fb.innerHTML = `
+      <img class="fb-piece" src="${pieceSrc(tier.piece)}" alt="" />
+      <div class="fb-tier">${esc(tier.name)}</div>
+      <div class="fb-score">+${tier.score}</div>
+      <div class="fb-line">${esc(hit.display)}</div>
+      <div class="fb-sub">${esc(hit.note || tier.blurb)}</div>`;
+    fb.hidden = false;
+    $('prompt-hint').hidden = true;
+    setMascot(tier.piece);
+  }
+
+  function showMiss(p, timedOut, typed) {
+    const fb = $('feedback');
+    fb.style.setProperty('--tier-color', 'var(--ink-soft)');
+    const top = p.answers[0];
+    fb.innerHTML = `
+      <div class="fb-tier fb-bad">${timedOut ? '⏱ Out of time' : '✕ No move'}</div>
+      <div class="fb-line">${timedOut ? 'The clock took the turn.' : `“${esc(typed)}” isn’t in the pool.`}</div>
+      <div class="fb-sub">top answer · ${esc(top.display)}${top.count ? ` (${fmt(top.count)})` : ''}</div>`;
+    fb.hidden = false;
+    $('prompt-hint').hidden = true;
+  }
+
+  function showRetry(typed) {
+    const fb = $('feedback');
+    fb.style.setProperty('--tier-color', 'var(--ink-soft)');
+    fb.innerHTML = `
+      <div class="fb-tier fb-bad">✕ No move</div>
+      <div class="fb-line">“${esc(typed)}” isn’t in the pool.</div>
+      <div class="fb-sub">try again · the clock is still running</div>`;
+    fb.hidden = false;
+  }
+
+  function showCorrection(from, to) {
+    const fb = $('feedback');
+    fb.style.setProperty('--tier-color', 'var(--ink-soft)');
+    fb.innerHTML = `
+      <div class="fb-tier">Did you mean…</div>
+      <div class="fb-line"><s>${esc(from)}</s> <b>${esc(to)}</b></div>
+      <div class="fb-sub">press enter to take it · or keep typing</div>`;
+    fb.hidden = false;
+  }
+
+  function nextRound() {
+    clearTimeout(advanceId);
+    state.locked = false;
+    state.index++;
+    if (state.index >= ROUNDS) return finish();
+    setMascot('wP');
+    presentRound();
+  }
+
+  /* ----------------------------------------------------------------- summary */
+  function finish() {
+    stopTimer();
+    if (!practice) clearRun();
+    show('summary');
+    const score = state.score;
+    const band = BANDS.slice().reverse().find((b) => score >= b.min) || BANDS[0];
+    const top = TIERS[state.best];
+
+    $('sum-title').textContent = practice ? 'PRACTICE COMPLETE' : 'MATCH COMPLETE';
+    $('sum-score').textContent = score;
+    $('sum-band').textContent = band.verdict;
+    $('sum-band').style.setProperty('--band-color', `var(${TIERS[band.tier].color.slice(4, -1)})`);
+    $('sum-depth').innerHTML = `TOP PIECE · <img src="${pieceSrc(top.piece)}" alt="" /> ${esc(top.name.toUpperCase())} · DAY #${activeDay}`;
+    $('sum-list').innerHTML = state.rounds.map((r) => {
+      const t = r.tier ? TIERS[r.tier.tier] : null;
+      return `<div class="sum-row">
+        <div class="sum-prompt">${esc(r.prompt.text)}</div>
+        <div class="sum-answer">${r.outcome === 'hit'
+          ? `you said <b>${esc(r.answer)}</b>${norm(r.answer) === norm(r.tier.display) ? '' : ` · ${esc(r.tier.display)}`}`
+          : `<b>${esc(r.prompt.answers[0].display)}</b> was the top pick`}</div>
+        <div class="sum-tier ${t ? 'tier-' + t.id : 'miss'}">${t ? `<img src="${pieceSrc(t.piece)}" alt="" /> ${esc(t.name)}` : 'MISS'}</div>
+      </div>`;
+    }).join('');
+
+    if (!practice) saveToday({ score, best: state.best, band: band.tier });
+    stopLandingNote();
+    updateResetLabel();
+    setMascot(top.piece);
+  }
+
+  const resultLine = () => {
+    const saved = state ? null : loadToday();
+    const score = state ? state.score : (saved ? saved.result.score : 0);
+    const band = BANDS.slice().reverse().find((b) => score >= b.min) || BANDS[0];
+    return `CHELLION · DAY #${activeDay} · ${score}/700 · ${band.verdict}`;
+  };
+
+  async function copyResult() {
+    const line = resultLine();
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(line);
+      ok = true;
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = line;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { ok = document.execCommand('copy'); } catch { ok = false; }
+      ta.remove();
+    }
+    $('copy-btn').textContent = ok ? 'COPIED ✓' : 'COPY FAILED';
+    if (ok) setTimeout(() => { $('copy-btn').textContent = 'COPY RESULT'; }, 1600);
+  }
+
+  /* ------------------------------------------------------------------ landing */
+  function updateResetLabel() {
+    const ms = nextReset() - Date.now();
+    const s = Math.max(0, Math.floor(ms / 1000));
+    $('reset-label').textContent = `RESETS IN ${pad(Math.floor(s / 3600))}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`;
+  }
+
+  function stopLandingNote() {
+    const saved = loadToday();
+    const note = $('landing-note');
+    if (!saved) {
+      note.hidden = true;
+      $('begin-btn').textContent = loadRun() ? '▶ RESUME MATCH' : '▼ BEGIN MATCH ▼';
+      return;
+    }
+    const tier = TIERS[saved.result.best] || TIERS.pawn;
+    note.innerHTML = `Today’s board is done · <b>${saved.result.score}/700</b> · top piece <img src="${pieceSrc(tier.piece)}" alt="" /> ${tier.name}`;
+    note.hidden = false;
+    $('begin-btn').textContent = 'VIEW TODAY’S RESULT';
+  }
+
+  /* ------------------------------------------------------------------- dialog */
+  const dateForDay = (n) => {
+    const [ey, em, ed] = EPOCH_DATE.split('-').map(Number);
+    const d = new Date(ey, em - 1, ed + n - 1);
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  };
+
+  const openArchive = () => {
+    const rows = [];
+    for (let d = day - 1; d >= Math.max(1, day - 30); d--) {
+      rows.push(`<button class="archive-day" data-day="${d}">DAY #${d}<span>${dateForDay(d)}</span></button>`);
+    }
+    $('dialog-title').textContent = 'Archive';
+    $('dialog-body').innerHTML = `<p>Replay an earlier board. Practice only - it doesn’t change today’s record.</p><div class="archive-list">${rows.join('')}</div>`;
+    $('dialog').showModal();
+  };
+
+  const HELP = () => `
+    <p>Seven prompts. Twenty-five seconds each. Type an answer - a wrong one doesn’t lock you out.</p>
+    <h3>The match</h3>
+    <ul>
+      <li><b>7 prompts</b>, one at a time, 25s on the clock.</li>
+      <li>Wrong answers can be retried until the clock runs out; a near miss gets a <b>did you mean</b> correction you can take with Enter.</li>
+      <li>Leaving mid-match keeps your run - the home button then says <b>Resume match</b>.</li>
+      <li>Rarer answers earn a bigger piece. Best answer of the day is the King.</li>
+      <li>Most prompts are open-ended; a few show a board and want the best move in SAN or UCI.</li>
+      <li>A new board unlocks at <b>local midnight</b> on your own clock.</li>
+    </ul>
+    <h3>Pieces</h3>
+    ${ORDER.map((id) => {
+      const t = TIERS[id];
+      return `<div class="tier-line"><span class="tier-chip tier-${id}"><img src="${pieceSrc(t.piece)}" alt="" /> ${t.name}</span><span class="muted small">${t.score} pts · ${t.blurb}</span></div>`;
+    }).join('')}
+    <h3>Results (out of 700)</h3>
+    ${BANDS.map((b) => `<div class="tier-line"><span class="tier-chip tier-${b.tier}">${b.range}</span><span class="muted small">${esc(b.verdict)}</span></div>`).join('')}
+    <p class="day-top">Piece art: lichess cburnett set (open source). Weights are curated for this fan build.</p>`;
+
+  function openDialog() {
+    $('dialog-title').textContent = 'How to play';
+    $('dialog-body').innerHTML = HELP();
+    $('dialog').showModal();
+  }
+
+  /* -------------------------------------------------------------------- wiring */
+  $('begin-btn').addEventListener('click', () => {
+    const saved = loadToday();
+    if (saved) {
+      const band = BANDS.slice().reverse().find((b) => saved.result.score >= b.min) || BANDS[0];
+      const top = TIERS[saved.result.best] || TIERS.pawn;
+      show('summary');
+      $('sum-title').textContent = 'MATCH COMPLETE';
+      $('sum-score').textContent = saved.result.score;
+      $('sum-band').textContent = band.verdict;
+      $('sum-band').style.setProperty('--band-color', `var(${TIERS[band.tier].color.slice(4, -1)})`);
+      $('sum-depth').innerHTML = `TOP PIECE · <img src="${pieceSrc(top.piece)}" alt="" /> ${esc(top.name.toUpperCase())} · DAY #${day}`;
+      $('sum-list').innerHTML = '<div class="sum-row"><div class="sum-prompt">Today’s board is already recorded in this browser.</div><div class="sum-answer">Play again to chase a better piece.</div></div>';
+      setMascot(top.piece);
+      return;
+    }
+    const run = loadRun();
+    if (run) return resumeDive(run);
+    startDive();
+  });
+
+  $('dive-btn').addEventListener('click', () => submit(false));
+  $('again-btn').addEventListener('click', () => {
+    if (practice) return startDive(activeDay);
+    try { localStorage.removeItem(STORE_KEY); } catch { /* ignore */ }
+    stopLandingNote();
+    startDive();
+  });
+  $('copy-btn').addEventListener('click', copyResult);
+  $('home-btn').addEventListener('click', () => {
+    practice = false;
+    activeDay = day;
+    prompts = pickDay(day);
+    show('landing');
+    stopLandingNote();
+    setMascot(TIERS[state && state.best || 'pawn'].piece);
+  });
+  $('dialog-close').addEventListener('click', () => $('dialog').close());
+  document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', openDialog));
+  $('archive-btn').addEventListener('click', openArchive);
+  $('dialog-body').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-day]');
+    if (!b) return;
+    $('dialog').close();
+    startDive(Number(b.dataset.day));
+  });
+
+  $('answer').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); submit(false); }
+  });
+  $('answer').addEventListener('input', () => {
+    if (!state || !state.locked) $('feedback').hidden = true;
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.target && e.target.id === 'answer') return;
+    if (!$('game').hidden && e.key === 'Enter' && state && state.locked && !$('feedback').hidden) {
+      clearTimeout(advanceId);
+      nextRound();
+    }
+  });
+
+  /* --------------------------------------------------------------------- init */
+  $('day-label').textContent = `DAY #${day}`;
+  updateResetLabel();
+  setInterval(updateResetLabel, 1000);
+  stopLandingNote();
+  show('landing');
+  if (location.hash === '#play') startDive();
+})();

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f2f1e4" />
+  <title>Chellion · the daily chess quiz</title>
+  <meta name="description" content="Chellion is a daily chess quiz: seven prompts, twenty-five seconds each, rarer answers earn bigger pieces." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Chellion · the daily chess quiz" />
+  <meta property="og:description" content="Seven chess prompts a day, twenty-five seconds each. Rarer answers rank higher." />
+  <meta property="og:url" content="https://redcool47.github.io/chellion/" />
+  <meta property="og:image" content="https://redcool47.github.io/chellion/assets/mascot-pawn.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Chellion · the daily chess quiz" />
+  <meta name="twitter:description" content="Seven chess prompts a day, twenty-five seconds each. Rarer answers rank higher." />
+  <meta name="twitter:image" content="https://redcool47.github.io/chellion/assets/mascot-pawn.png" />
+  <link rel="icon" href="assets/pieces/wN.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="scene" aria-hidden="true">
+    <div class="scene-board"></div>
+    <img class="scatter s1" src="assets/pieces/bN.svg" alt="" />
+    <img class="scatter s2" src="assets/pieces/bP.svg" alt="" />
+    <img class="scatter s3 g" src="assets/pieces/wB.svg" alt="" />
+    <img class="scatter s4" src="assets/pieces/bR.svg" alt="" />
+    <img class="scatter s5" src="assets/pieces/bP.svg" alt="" />
+    <img class="scatter s6 g" src="assets/pieces/wQ.svg" alt="" />
+    <div class="scene-fade"></div>
+  </div>
+
+  <header class="topbar">
+    <button class="icon-btn menu-btn" data-open="help" aria-label="How to play" aria-haspopup="dialog">
+      <span></span><span></span><span></span>
+    </button>
+    <nav class="topnav" aria-label="Main">
+      <button class="icon-btn" id="home-btn" aria-label="Chellion home">
+        <svg viewBox="0 0 24 16" aria-hidden="true">
+          <path d="M2 14h20v2H2zM2 4l4 6 6-8 6 8 4-6v8H2z" />
+        </svg>
+      </button>
+      <button class="icon-btn" id="archive-btn" aria-label="Archive">⟲</button>
+      <button class="icon-btn" data-open="help" aria-label="How to play">?</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="landing" class="screen landing" aria-labelledby="logo">
+      <div class="landing-top">
+        <svg class="crown" viewBox="0 0 24 16" aria-hidden="true">
+          <path d="M2 14h20v2H2zM2 4l4 6 6-8 6 8 4-6v8H2z" />
+        </svg>
+        <h1 id="logo" class="logo">CHELLION</h1>
+        <div class="logo-sub">THE DAILY BOARD</div>
+      </div>
+
+      <div class="mascot mascot-hero" id="mascot" aria-hidden="true">
+        <img id="mascot-img" src="assets/mascot-pawn.png" alt="" />
+      </div>
+
+      <button id="begin-btn" class="btn btn-start btn-begin">▼ BEGIN MATCH ▼</button>
+      <div id="landing-note" class="landing-note" hidden></div>
+      <div class="dive-meta"><span id="day-label">DAY #151</span><span class="sep">·</span><span id="reset-label">RESETS IN --:--:--</span></div>
+    </section>
+
+    <section id="game" class="screen game" hidden aria-label="Daily match">
+      <div class="hud">
+        <div class="hud-box">
+          <span class="hud-label">RANK</span>
+          <strong id="rank"><img id="rank-img" src="assets/pieces/wP.svg" alt="" /><i id="rank-name">PAWN</i></strong>
+        </div>
+        <div class="progress" id="progress" aria-label="Round progress"></div>
+        <div class="hud-box">
+          <span class="hud-label">SCORE</span>
+          <strong id="score">0</strong>
+        </div>
+      </div>
+
+      <div class="round-wrap">
+        <article class="prompt-card" id="prompt-card" aria-live="polite">
+          <div class="prompt-top">
+            <span class="prompt-kicker" id="prompt-kicker">PROMPT 1 OF 7</span>
+            <span class="prompt-cat" id="prompt-cat"></span>
+          </div>
+          <h2 id="prompt-text"></h2>
+          <div id="board-wrap" class="board-wrap" hidden>
+            <div id="board" class="board" role="img" aria-label="Chess position"></div>
+            <div id="board-meta" class="board-meta"></div>
+          </div>
+          <div class="prompt-hint" id="prompt-hint">▼ rarer answers rank higher ▼</div>
+          <div class="feedback" id="feedback" hidden></div>
+        </article>
+
+        <div class="answer-bar" id="answer-bar">
+          <div class="timer" id="timer" aria-label="Time left">
+            <svg viewBox="0 0 54 54" aria-hidden="true">
+              <circle class="timer-bg" cx="27" cy="27" r="22"></circle>
+              <circle class="timer-fg" id="timer-ring" cx="27" cy="27" r="22"></circle>
+            </svg>
+            <span id="seconds">25</span>
+          </div>
+          <input id="answer" type="text" maxlength="256" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="your answer…" aria-label="Your answer" disabled />
+          <button id="dive-btn" class="btn btn-move" disabled>MOVE</button>
+        </div>
+        <div id="countdown" class="countdown" hidden>get set · clock starts in <b id="countdown-n">3</b></div>
+      </div>
+    </section>
+
+    <section id="summary" class="screen summary" hidden aria-labelledby="sum-title">
+      <div class="summary-card">
+        <div class="eyebrow" id="sum-title">MATCH COMPLETE</div>
+        <div class="summary-score"><span id="sum-score">0</span><small>/700</small></div>
+        <div class="band" id="sum-band"></div>
+        <div class="sum-meta" id="sum-depth">TOP PIECE · PAWN</div>
+        <div class="summary-actions">
+          <button id="copy-btn" class="btn">COPY RESULT</button>
+          <button id="again-btn" class="btn btn-start">PLAY AGAIN ↻</button>
+          <button class="btn" data-open="help">HOW TO PLAY</button>
+        </div>
+        <div class="sum-list" id="sum-list"></div>
+        <p class="summary-note">Answer weights are curated for this daily build — not live player counts.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer" id="footer">
+    <span>CHELLION</span><span class="sep">·</span><span>a daily chess quiz</span>
+  </footer>
+
+  <div class="mascot mascot-wander" id="wander" aria-hidden="true">
+    <img id="wander-img" src="assets/pieces/wP.svg" alt="" />
+  </div>
+
+  <dialog id="dialog" class="dialog">
+    <div class="dialog-head">
+      <h2 id="dialog-title">How to play</h2>
+      <button id="dialog-close" class="icon-btn" aria-label="Close">✕</button>
+    </div>
+    <div id="dialog-body" class="dialog-body"></div>
+  </dialog>
+
+  <noscript><p class="noscript">Chellion needs JavaScript. Enable it and reload.</p></noscript>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
