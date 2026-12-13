@@ -27,8 +27,27 @@
     <img class="scatter s4" src="assets/pieces/bR.svg" alt="" />
     <img class="scatter s5" src="assets/pieces/bP.svg" alt="" />
     <img class="scatter s6 g" src="assets/pieces/wQ.svg" alt="" />
+    <img class="scatter s7 g" src="assets/pieces/wN.svg" alt="" />
+    <img class="scatter s8" src="assets/pieces/bB.svg" alt="" />
+    <img class="scatter s9 g" src="assets/pieces/wP.svg" alt="" />
+    <img class="scatter s10" src="assets/pieces/bQ.svg" alt="" />
+    <img class="scatter s11 g" src="assets/pieces/wR.svg" alt="" />
+    <img class="scatter s12" src="assets/pieces/bK.svg" alt="" />
     <div class="scene-fade"></div>
   </div>
+
+  <svg class="filters" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="px" x="-6%" y="-6%" width="112%" height="112%">
+        <feGaussianBlur stdDeviation="0.35" />
+        <feComponentTransfer>
+          <feFuncR type="discrete" tableValues="0 0.3 0.55 0.8 1" />
+          <feFuncG type="discrete" tableValues="0 0.3 0.55 0.8 1" />
+          <feFuncB type="discrete" tableValues="0 0.3 0.55 0.8 1" />
+        </feComponentTransfer>
+      </filter>
+    </defs>
+  </svg>
 
   <header class="topbar">
     <button class="icon-btn menu-btn" data-open="help" aria-label="How to play" aria-haspopup="dialog">

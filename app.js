@@ -511,6 +511,11 @@
     $('timer-ring').style.strokeDashoffset = '0';
     $('timer').classList.remove('warn');
 
+    const card = $('prompt-card');
+    card.classList.remove('enter');
+    void card.offsetWidth;
+    card.classList.add('enter');
+
     renderProgress();
   }
 
@@ -622,7 +627,14 @@
       round.tier = hit;
       state.score += TIERS[hit.tier].score;
       if (TIERS[hit.tier].rank > TIERS[state.best].rank) state.best = hit.tier;
-      showHit(round.prompt, hit);
+      // A short beat before the reveal, so a hit lands instead of flashing.
+      const at = state.index;
+      $('prompt-card').classList.add('is-scoring');
+      setTimeout(() => {
+        if (!state || state.index !== at || !state.locked) return;
+        $('prompt-card').classList.remove('is-scoring');
+        showHit(round.prompt, hit);
+      }, 520);
     } else {
       round.outcome = 'miss';
       round.answer = timedOut ? '' : typed;
@@ -637,7 +649,7 @@
     saveRun(state.index + 1);
     updateHud();
     renderProgress();
-    advanceId = setTimeout(nextRound, hit ? 2100 : 2600);
+    advanceId = setTimeout(nextRound, hit ? 2750 : 2600);
   }
 
   function showHit(p, hit) {
@@ -646,13 +658,25 @@
     const fb = $('feedback');
     fb.style.setProperty('--tier-color', `var(${tier.color.slice(4, -1)})`);
     fb.innerHTML = `
-      <img class="fb-piece" src="${pieceSrc(tier.piece)}" alt="" />
-      <div class="fb-tier">${esc(tier.name)}</div>
-      <div class="fb-score">+${tier.score}</div>
-      <div class="fb-line">${esc(hit.display)}</div>
-      <div class="fb-sub">${esc(hit.note || tier.blurb)}</div>`;
+      <div class="fb-track" style="--steps:${tier.rank - 1}">
+        <div class="fb-track-squares">${'<span></span>'.repeat(6)}</div>
+        <img class="fb-runner" src="${pieceSrc('wP')}" alt="" />
+      </div>
+      <div class="fb-reveal">
+        <div class="fb-tier">${esc(tier.name)}</div>
+        <div class="fb-score">+${tier.score}</div>
+        <div class="fb-line">${esc(hit.display)}</div>
+        <div class="fb-sub">${esc(hit.note || tier.blurb)}</div>
+      </div>`;
     fb.hidden = false;
     $('prompt-hint').hidden = true;
+    const track = fb.querySelector('.fb-track');
+    const runner = fb.querySelector('.fb-runner');
+    requestAnimationFrame(() => requestAnimationFrame(() => track.classList.add('run')));
+    setTimeout(() => {
+      runner.src = pieceSrc(tier.piece);
+      runner.classList.add('promoted');
+    }, 620);
     setMascot(tier.piece);
   }
 
