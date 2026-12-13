@@ -491,10 +491,24 @@
     }
     return seq[pos];
   };
+  /* Days #152-158 are hand-set so the week reuses none of the prompts served in the
+     weeks either side of it (bag boundaries alone allowed that). Ids not in the loaded
+     bank fall back to the normal pick. */
+  const DAY_OVERRIDES = {
+    152: { champion: 'champ-late', country: 'country-olympiad', opening: 'opening-name', tactic: 'tactic-name', piece: 'piece-dutch', bestmove: 'bm-anastasia', history: 'history-year' },
+    153: { champion: 'champ-blitz', country: 'country-russia', opening: 'opening-person', tactic: 'tactic-illegal', piece: 'piece-long-move', bestmove: 'bm-arabian', history: 'history-19th' },
+    154: { champion: 'champ-world-cup', country: 'country-champ', opening: 'opening-country', tactic: 'tactic-endgame', piece: 'piece-backrank', bestmove: 'bm-backrank', history: 'history-hosts' },
+    155: { champion: 'champ-defended', country: 'country-india', opening: 'opening-after-nf3-9', tactic: 'tactic-german', piece: 'piece-check', bestmove: 'bm-bishop-skewer', history: 'history-engines' },
+    156: { champion: 'champ-2800', country: 'country-usa', opening: 'opening-d4', tactic: 'tactic-mate-shape', piece: 'piece-letter', bestmove: 'bm-boden', history: 'history-screen' },
+    157: { champion: 'champ-women-21', country: 'country-china', opening: 'opening-e4', tactic: 'tactic-positional', piece: 'piece-light', bestmove: 'bm-budapest', history: 'history-candidates-2013' },
+    158: { champion: 'champ-challenger', country: 'country-netherlands', opening: 'opening-sicilian', tactic: 'tactic-rook', piece: 'piece-onestep', bestmove: 'bm-caro-smother', history: 'history-games' }
+  };
+
   const pickDay = (day) => {
     const step = Math.max(0, day - 1);
     const order = shuffled(CATEGORIES, mulberry32(day * 2654435761 % 2147483647));
-    return order.map((cat) => pickFor(cat, step));
+    const set = DAY_OVERRIDES[day];
+    return order.map((cat) => (set && set[cat] && BANK[cat].find((p) => p.id === set[cat])) || pickFor(cat, step));
   };
 
   window.KR = { TIERS, BANDS, EPOCH_DATE, ROUNDS, CATEGORIES, BANK, applyRarity, pickDay };
