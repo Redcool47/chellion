@@ -136,6 +136,7 @@
     const t = setTimeout(() => ctrl.abort(), 5000);
     try {
       const r = await fetch(`${API}${path}`, { ...init, signal: ctrl.signal });
+      if (r.status === 429) return { limited: true };
       return r.ok ? await r.json() : null;
     } catch { return null; } finally { clearTimeout(t); }
   };
@@ -159,6 +160,28 @@
 
   const showPeerForDay = (date, score) =>
     api(`/dist?date=${encodeURIComponent(date)}&score=${score}`).then(showPeer);
+
+  // What other players answered, fetched once per day and only after a miss.
+  let popularity = null;
+  let popularityFor = null;
+  const loadPopularity = () => {
+    if (popularityFor === activeDay) return Promise.resolve(popularity);
+    popularityFor = activeDay;
+    return api(`/popularity?date=${encodeURIComponent(dateForDay(activeDay))}`).then((res) => {
+      popularity = res;
+      return res;
+    });
+  };
+  const showPopular = (id) => {
+    loadPopularity().then((res) => {
+      const el = $('fb-pop');
+      if (!el || !res || !res.prompts || !res.prompts[id]) return;
+      const list = Object.entries(res.prompts[id]).slice(0, 3);
+      if (!list.length) return;
+      el.textContent = `players said · ${list.map(([a, n]) => `${a} (${n})`).join(', ')}`;
+      el.hidden = false;
+    });
+  };
 
   let prefs = Object.assign({ muted: false, contrast: false, crest: 'pawn' }, readJSON(PREFS_KEY, {}));
   const savePrefs = () => writeJSON(PREFS_KEY, prefs);
@@ -482,6 +505,10 @@
         showRetry(typed, 'the board is offline - try again');
         return;
       }
+      if (res.limited) {
+        showRetry(typed, 'too many guesses - give it a minute');
+        return;
+      }
       if (res.suggest) {
         input.value = res.suggest.display;
         input.select();
@@ -551,9 +578,11 @@
     fb.innerHTML = `
       <div class="fb-tier fb-bad">${timedOut ? '⏱ Out of time' : '✕ No move'}</div>
       <div class="fb-line">${timedOut ? 'The clock took the turn.' : `“${esc(typed)}” isn’t in the pool.`}</div>
-      <div class="fb-sub" id="fb-top" hidden></div>`;
+      <div class="fb-sub" id="fb-top" hidden></div>
+      <div class="fb-sub" id="fb-pop" hidden></div>`;
     fb.hidden = false;
     $('prompt-hint').hidden = true;
+    showPopular(p.id);
   }
 
   function fillTop(top) {
@@ -754,6 +783,7 @@
       <li>Wrong answers can be retried until the clock runs out; a near miss gets a <b>did you mean</b> correction you can take with Enter.</li>
       <li>Switching tabs pauses the clock. Leaving mid-match keeps your run - the home button then says <b>Resume match</b>.</li>
       <li>Finished scores go anonymously to a daily board, so the result screen can say how you placed. No account, no name.</li>
+      <li>After a miss you can see what other players answered on that prompt.</li>
       <li>Rarer answers earn a bigger piece. Best answer of the day is the King.</li>
       <li>Most prompts are open-ended; a few show a board and want the best move in SAN or UCI.</li>
       <li>A new board unlocks at <b>local midnight</b> on your own clock.</li>
