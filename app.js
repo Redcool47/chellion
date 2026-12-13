@@ -140,6 +140,12 @@
     } catch { return null; } finally { clearTimeout(t); }
   };
 
+  const post = (path, body) => api(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
   const showPeer = (data) => {
     const el = $('peer-line');
     if (!data || !data.count) { el.hidden = true; return; }
@@ -149,11 +155,7 @@
     el.hidden = false;
   };
 
-  const submitScore = (payload) => api('/submit', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  }).then(showPeer);
+  const submitScore = (payload) => post('/submit', payload).then(showPeer);
 
   const showPeerForDay = (date, score) =>
     api(`/dist?date=${encodeURIComponent(date)}&score=${score}`).then(showPeer);
@@ -471,7 +473,7 @@
     state.checking = true;
     input.disabled = true;
     $('dive-btn').disabled = true;
-    api('/guess', { date: dateForDay(activeDay), id: p.id, guess: typed }).then((res) => {
+    post('/guess', { date: dateForDay(activeDay), id: p.id, guess: typed }).then((res) => {
       state.checking = false;
       if (!state || state.locked) return;
       input.disabled = false;
@@ -515,10 +517,8 @@
       showMiss(round.prompt, timedOut, typed);
       // A timeout never asked the server, so fetch the popular pick for the reveal.
       if (timedOut) {
-        api('/guess', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ date: dateForDay(activeDay), id: round.prompt.id, guess: '__' }),
-        }).then((res) => { if (res && res.top) fillTop(res.top); });
+        post('/guess', { date: dateForDay(activeDay), id: round.prompt.id, guess: '__' })
+          .then((res) => { if (res && res.top) fillTop(res.top); });
       }
     }
 
