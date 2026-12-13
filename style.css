@@ -758,15 +758,6 @@ body[data-screen="game"] .mascot-wander {
 
 .dist-graph { margin: 12px 0 2px; }
 .dist-graph svg { display: block; width: 100%; height: auto; }
-.dist-axis {
-  display: flex;
-  justify-content: space-between;
-  padding: 2px 2px 0;
-  font-family: var(--display);
-  font-size: 9px;
-  letter-spacing: .08em;
-  color: var(--ink-soft);
-}
 
 .settings-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
 .settings-row .btn { font-size: 11px; padding: 7px 12px; }

@@ -161,50 +161,87 @@
   const showPeerForDay = (date, score) =>
     api(`/dist?date=${encodeURIComponent(date)}&score=${score}`).then(showPeer);
 
-  // Score curve for the day, with the player's own score marked.
+  // Catmull-Rom through the points, the same curve Krillion uses.
   const distPath = (pts) => {
     if (pts.length < 2) return '';
     let d = `M ${pts[0][0]} ${pts[0][1]}`;
     for (let i = 0; i < pts.length - 1; i++) {
-      const p0 = pts[i - 1] || pts[i];
+      const p0 = pts[Math.max(0, i - 1)];
       const p1 = pts[i];
       const p2 = pts[i + 1];
-      const p3 = pts[i + 2] || p2;
+      const p3 = pts[Math.min(pts.length - 1, i + 2)];
       d += ` C ${p1[0] + (p2[0] - p0[0]) / 6} ${p1[1] + (p2[1] - p0[1]) / 6}`
-        + ` ${p2[0] - (p3[0] - p1[0]) / 6} ${p2[1] - (p3[1] - p1[1]) / 6}`
-        + ` ${p2[0]} ${p2[1]}`;
+        + `, ${p2[0] - (p3[0] - p1[0]) / 6} ${p2[1] - (p3[1] - p1[1]) / 6}`
+        + `, ${p2[0]} ${p2[1]}`;
     }
     return d;
   };
+
+  // Score curve for the day, with the player's own score marked. Same shape as
+  // Krillion's: 5-point smoothing of the bucket counts, normalised to the peak,
+  // and the area you beat shaded up to your score.
   const showDist = (date, score) => {
     const box = $('dist-graph');
     if (!box) return;
     box.hidden = true;
     api(`/hist?date=${encodeURIComponent(date)}`).then((data) => {
-      if (!data || !data.count || data.count < 3) return;
-      const H = 90;
-      const top = 14;
-      const max = Math.max(1, ...Object.values(data.buckets));
-      const pts = [];
-      for (let b = 0; b <= 700; b += 20) {
-        const n = data.buckets[b] || 0;
-        pts.push([b, H - 4 - (n / max) * (H - top - 4)]);
+      if (!data || !data.count || data.count < 3 || !Array.isArray(data.dist)) return;
+      const K = [0.06, 0.24, 0.4, 0.24, 0.06];
+      const smooth = data.dist.map((_, i) => {
+        let sum = 0;
+        let w = 0;
+        for (let j = -2; j <= 2; j++) {
+          const k = i + j;
+          if (k < 0 || k >= data.dist.length) continue;
+          sum += data.dist[k] * K[j + 2];
+          w += K[j + 2];
+        }
+        return w ? sum / w : 0;
+      });
+      const max = Math.max(...smooth);
+      if (!(max > 0)) return;
+
+      const n = smooth.length;
+      const pts = [[0, 78]];
+      smooth.forEach((v, i) => pts.push([(i + 0.5) / n * 320, 78 - v / max * 68]));
+      pts.push([320, 78]);
+
+      const x = Math.min(score, 700) / 700 * 320;
+      let y = 78;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [a, b] = pts[i];
+        const [c, d] = pts[i + 1];
+        if (x >= a && x <= c) { y = b + (d - b) * (c === a ? 0 : (x - a) / (c - a)); break; }
       }
-      const at = (s) => {
-        const i = Math.min(pts.length - 1, Math.floor(s / 20));
-        const a = pts[i];
-        const b = pts[Math.min(pts.length - 1, i + 1)];
-        const f = (s - a[0]) / Math.max(1, b[0] - a[0]);
-        return a[1] + (b[1] - a[1]) * f;
-      };
+
       const line = distPath(pts);
-      const youY = at(score);
+      const area = `${line} L 320 78 L 0 78 Z`;
+      const labelX = Math.min(Math.max(x, 16), 304);
+      const ticks = [100, 200, 300, 400, 500, 600].map((s) => {
+        const tx = s / 700 * 320;
+        const label = Math.abs(tx - x) < 18 ? '' :
+          `<text x="${tx}" y="90" text-anchor="middle" font-family="Silkscreen, monospace" font-size="8" fill="var(--ink-soft)">${s}</text>`;
+        return `<line x1="${tx}" y1="78" x2="${tx}" y2="81.5" stroke="var(--line-dark)" />${label}`;
+      }).join('');
+
       $('dist-svg').innerHTML = `
-        <path d="${line} L 700 ${H} L 0 ${H} Z" fill="var(--tier-bishop)" opacity=".14" />
-        <path d="${line}" fill="none" stroke="var(--tier-bishop)" stroke-width="2.5" stroke-linecap="round" />
-        <line x1="${score}" y1="${youY}" x2="${score}" y2="${H}" stroke="var(--tier-queen)" stroke-width="1.5" stroke-dasharray="3 3" />
-        <circle cx="${score}" cy="${youY}" r="4.5" fill="var(--tier-queen)" />
-        <text x="${Math.min(660, Math.max(24, score))}" y="${Math.max(10, youY - 8)}" text-anchor="middle" font-family="Silkscreen, monospace" font-size="11" fill="var(--tier-queen)">YOU</text>`;
+        <defs>
+          <linearGradient id="dg-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--tier-bishop)" stop-opacity=".45" />
+            <stop offset="100%" stop-color="var(--tier-bishop)" stop-opacity=".02" />
+          </linearGradient>
+          <clipPath id="dg-beaten"><rect x="0" y="0" width="${x}" height="96" /></clipPath>
+        </defs>
+        <path d="${area}" fill="url(#dg-fill)" opacity=".28" />
+        <path d="${area}" fill="url(#dg-fill)" clip-path="url(#dg-beaten)" />
+        <path d="${line}" fill="none" stroke="var(--tier-bishop)" stroke-width="1.4" stroke-opacity=".75" />
+        <line x1="0" y1="78" x2="320" y2="78" stroke="var(--line)" />
+        ${ticks}
+        <line x1="${x}" y1="${Math.min(y, 74) - 3}" x2="${x}" y2="78" stroke="var(--tier-queen)" stroke-width="1.2" />
+        <circle cx="${x}" cy="${y}" r="2.6" fill="var(--tier-queen)" />
+        <text x="${labelX}" y="90" text-anchor="middle" font-family="Silkscreen, monospace" font-size="8" letter-spacing=".12em" fill="var(--tier-queen)">YOU</text>
+        <text x="0" y="90" font-family="Silkscreen, monospace" font-size="8" fill="var(--ink-soft)">0</text>
+        <text x="320" y="90" text-anchor="end" font-family="Silkscreen, monospace" font-size="8" fill="var(--ink-soft)">700</text>`;
       box.hidden = false;
     });
   };
