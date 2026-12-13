@@ -217,7 +217,9 @@
   const showPeer = (data) => {
     const el = $('peer-line');
     if (!data || !data.count) { el.hidden = true; return; }
-    el.textContent = `better than ${data.betterThan}% of ${data.count} player${data.count === 1 ? '' : 's'} today`;
+    el.textContent = data.count < 3
+      ? `one of the first ${data.count} on today’s board`
+      : `better than ${data.betterThan}% of ${data.count} players today`;
     el.hidden = false;
   };
 
