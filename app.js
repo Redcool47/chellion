@@ -431,6 +431,8 @@
     stopTimer();
     timerEnd = Date.now() + ROUND_SECONDS * 1000;
     runTimer();
+    // The preview can end while the tab is hidden, and no visibilitychange follows.
+    if (document.hidden) pauseTimer();
   }
 
   function runTimer() {
